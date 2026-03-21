@@ -1,0 +1,17 @@
+services:
+  dev:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      args:
+        USERNAME: ${LOCAL_USER:-developer}
+        UID: ${LOCAL_UID:-1000}
+        GID: ${LOCAL_GID:-1000}
+    image: sse-320-dev:latest
+    container_name: sse-320-dev
+    stdin_open: true
+    tty: true
+    working_dir: /home/${LOCAL_USER:-developer}/workspace/sse-320
+    command: bash -lc "sleep infinity"
+    volumes:
+      - ${PROJECT_ROOT:-..}:/home/${LOCAL_USER:-developer}/workspace/sse-320
