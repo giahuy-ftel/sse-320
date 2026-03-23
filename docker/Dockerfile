@@ -33,6 +33,10 @@ RUN apt-get update \
     && echo "${USERNAME} ALL=(ALL) NOPASSWD:ALL" > "/etc/sudoers.d/${USERNAME}" \
     && chmod 0440 "/etc/sudoers.d/${USERNAME}"
 
+ENV USER=${USERNAME}
+ENV LOGNAME=${USERNAME}
+ENV HOME=/home/${USERNAME}
+
 WORKDIR /home/${USERNAME}/workspace/sse-320
 USER ${USERNAME}
 
