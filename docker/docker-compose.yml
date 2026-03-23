@@ -9,8 +9,13 @@ services:
         GID: ${LOCAL_GID:-1000}
     image: sse-320-dev:latest
     container_name: sse-320-dev
+    user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
     stdin_open: true
     tty: true
+    environment:
+      USER: ${LOCAL_USER:-developer}
+      LOGNAME: ${LOCAL_USER:-developer}
+      HOME: /home/${LOCAL_USER:-developer}
     working_dir: /home/${LOCAL_USER:-developer}/workspace/sse-320
     command: bash -lc "sleep infinity"
     volumes:

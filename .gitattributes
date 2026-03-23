@@ -1,2 +1,1 @@
 vp/FVP_Corstone_SSE-320_11.27_25_Linux64.tgz filter=lfs diff=lfs merge=lfs -text
-vp/FVP_Corstone_SSE-320.sh filter=lfs diff=lfs merge=lfs -text

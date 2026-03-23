@@ -21,7 +21,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
 DEFAULT_WORKSPACE="${ROOT_DIR}/sw/zephyrproject"
-DEFAULT_REF="v3.7.0"
+DEFAULT_REF="main"
 DEFAULT_REMOTE="https://github.com/zephyrproject-rtos/zephyr"
 
 WORKSPACE="${DEFAULT_WORKSPACE}"
@@ -34,7 +34,7 @@ Usage: $(basename "$0") [--workspace <path>] [--ref <tag-or-branch>] [--remote <
 
 Options:
   --workspace  Target Zephyr workspace path (default: ${DEFAULT_WORKSPACE})
-  --ref        Zephyr ref to initialize with (default: ${DEFAULT_REF})
+  --ref        Zephyr ref to initialize/sync with (default: ${DEFAULT_REF})
   --remote     Zephyr manifest remote URL (default: ${DEFAULT_REMOTE})
   -h, --help   Show this help
 USAGE
@@ -66,16 +66,34 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-if ! command -v git >/dev/null 2>&1; then
-  echo "Installing git in container..."
-  sudo apt-get update
-  sudo apt-get install -y git
-fi
+need_install=0
+for cmd in git python3 cmake ninja; do
+  if ! command -v "${cmd}" >/dev/null 2>&1; then
+    need_install=1
+    break
+  fi
+done
 
-if ! command -v python3 >/dev/null 2>&1 || ! python3 -m venv --help >/dev/null 2>&1; then
-  echo "Installing python3 and python3-venv in container..."
+if [[ "${need_install}" -eq 1 ]] || ! python3 -m venv --help >/dev/null 2>&1; then
+  echo "Installing Zephyr host dependencies in container..."
   sudo apt-get update
-  sudo apt-get install -y python3 python3-venv python3-pip
+  sudo apt-get install -y \
+    git \
+    python3 \
+    python3-venv \
+    python3-pip \
+    cmake \
+    ninja-build \
+    gperf \
+    ccache \
+    dfu-util \
+    device-tree-compiler \
+    wget \
+    xz-utils \
+    file \
+    make \
+    gcc \
+    gcc-multilib
 fi
 
 mkdir -p "${WORKSPACE}"
@@ -95,6 +113,13 @@ if [[ ! -d "${WORKSPACE}/.west" ]]; then
 fi
 
 cd "${WORKSPACE}"
+
+# Keep existing workspaces aligned with requested Zephyr ref (default: latest main).
+if [[ -d zephyr/.git ]]; then
+  git -C zephyr fetch --tags origin
+  git -C zephyr checkout "${ZEPHYR_REF}"
+fi
+
 west update
 west zephyr-export
 python -m pip install -r zephyr/scripts/requirements.txt
@@ -106,6 +131,7 @@ Target Zephyr setup complete.
 Workspace: ${WORKSPACE}
 Virtual env: ${WORKSPACE}/.venv
 Zephyr path: ${WORKSPACE}/zephyr
+Zephyr ref: ${ZEPHYR_REF}
 
 Inside container, activate when needed:
   source "${WORKSPACE}/.venv/bin/activate"
