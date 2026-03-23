@@ -35,37 +35,28 @@ What the target script does:
 5. Runs `west update`, `west zephyr-export`
 6. Installs Zephyr Python requirements
 
-## Install Zephyr SDK (inside container)
+## Zephyr SDK and Vela in Container
 
-Recommended install path:
+The Docker image now installs Zephyr SDK `0.17.0` and Vela during image build.
+After you start the container, these are already available:
 
 ```bash
-/home/$USER/zephyr-sdk-0.17.0
+echo $ZEPHYR_TOOLCHAIN_VARIANT
+echo $ZEPHYR_SDK_INSTALL_DIR
+vela --version
 ```
 
-Commands:
+Expected values:
 
 ```bash
-cd /home/$USER
-source /home/$USER/workspace/sse-320/sw/zephyrproject/.venv/bin/activate
-
-SDK_VER=0.17.0
-wget https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v${SDK_VER}/zephyr-sdk-${SDK_VER}_linux-x86_64.tar.xz
-
-# Use verbose extraction on purpose
-# so you can confirm all files (including sdk_toolchains) are extracted.
-tar -xvf zephyr-sdk-${SDK_VER}_linux-x86_64.tar.xz
-
-cd zephyr-sdk-${SDK_VER}
-ls -l sdk_toolchains setup.sh
-./setup.sh
+zephyr
+/opt/zephyr-sdk-0.17.0
 ```
 
-Set environment for build shell:
+If you change Docker image files, rebuild and recreate the container from the host:
 
 ```bash
-export ZEPHYR_TOOLCHAIN_VARIANT=zephyr
-export ZEPHYR_SDK_INSTALL_DIR=/home/$USER/zephyr-sdk-0.17.0
+./scripts/host-docker-dev.sh rebuild
 ```
 
 ## Optional Arguments (inside container)
@@ -79,5 +70,6 @@ export ZEPHYR_SDK_INSTALL_DIR=/home/$USER/zephyr-sdk-0.17.0
 ## Notes
 
 - Setup is idempotent and safe to rerun.
+- Zephyr SDK and Vela are provided by the Docker image; you do not need to install the SDK manually under `/home/$USER`.
 - Zephyr files are in mounted project path, so they persist on host.
 - For reproducible builds, pin a tag with `--ref`.
