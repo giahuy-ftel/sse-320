@@ -29,11 +29,19 @@ cd sw/zephyrproject
 source .venv/bin/activate
 ```
 
-Set Zephyr SDK environment (required for builds):
+The container now provides Zephyr SDK and Vela out of the box.
+These environment variables are already set when the container starts:
 
 ```bash
-export ZEPHYR_TOOLCHAIN_VARIANT=zephyr
-export ZEPHYR_SDK_INSTALL_DIR=/home/$USER/zephyr-sdk-0.17.0
+echo $ZEPHYR_TOOLCHAIN_VARIANT
+echo $ZEPHYR_SDK_INSTALL_DIR
+```
+
+Expected values:
+
+```bash
+zephyr
+/opt/zephyr-sdk-0.17.0
 ```
 
 Quick checks:
@@ -42,6 +50,7 @@ Quick checks:
 west --version
 python --version
 cmake --version
+vela --version
 ```
 
 ## 3) Sync Zephyr Repositories (Daily Pull)
@@ -190,5 +199,6 @@ Stop container from host (optional):
 ## Notes
 
 - Run `scripts/target-zephyr-setup.sh` only inside container.
+- Zephyr SDK and Vela are baked into the Docker image. If Docker files change, recreate the container with `./scripts/host-docker-dev.sh rebuild`.
 - Zephyr files are in a bind-mounted project folder, so changes persist on host.
 - MPS4 qualifiers must include `/fvp` variant.
