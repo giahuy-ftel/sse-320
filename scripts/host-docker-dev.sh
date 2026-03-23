@@ -18,12 +18,13 @@ export LOCAL_GID="$(id -g "${HOST_USER}")"
 
 usage() {
   cat <<USAGE
-Usage: $(basename "$0") [build|run|up|down|shell|logs]
+Usage: $(basename "$0") [build|rebuild|run|up|down|shell|logs]
 
 Commands:
   build   Build the Docker image
-  run     Start container if not already running (skip if running)
-  up      Build (if needed) and start container in background
+  rebuild Rebuild image and recreate container (destructive for in-container installs)
+  run     Start existing container if present, or create it without forcing rebuild
+  up      Start container in background without forcing rebuild
   down    Stop and remove the container
   shell   Open a bash shell in the running container
   logs    Follow container logs
@@ -34,21 +35,32 @@ is_dev_running() {
   docker compose -f "${COMPOSE_FILE}" ps --status running --services | grep -qx dev
 }
 
+ensure_image_exists() {
+  if ! docker image inspect sse-320-dev:latest >/dev/null 2>&1; then
+    docker compose -f "${COMPOSE_FILE}" build
+  fi
+}
+
 cmd="${1:-run}"
 
 case "${cmd}" in
   build)
     docker compose -f "${COMPOSE_FILE}" build
     ;;
+  rebuild)
+    docker compose -f "${COMPOSE_FILE}" up -d --build --force-recreate
+    ;;
   run)
     if is_dev_running; then
       echo "Container 'dev' is already running. Skipping."
     else
-      docker compose -f "${COMPOSE_FILE}" up -d --build
+      ensure_image_exists
+      docker compose -f "${COMPOSE_FILE}" up -d
     fi
     ;;
   up)
-    docker compose -f "${COMPOSE_FILE}" up -d --build
+    ensure_image_exists
+    docker compose -f "${COMPOSE_FILE}" up -d
     ;;
   down)
     docker compose -f "${COMPOSE_FILE}" down

@@ -16,6 +16,9 @@ services:
       USER: ${LOCAL_USER:-developer}
       LOGNAME: ${LOCAL_USER:-developer}
       HOME: /home/${LOCAL_USER:-developer}
+      ZEPHYR_TOOLCHAIN_VARIANT: zephyr
+      ZEPHYR_SDK_INSTALL_DIR: /opt/zephyr-sdk-0.17.0
+      PATH: /opt/vela-venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
     working_dir: /home/${LOCAL_USER:-developer}/workspace/sse-320
     command: bash -lc "sleep infinity"
     volumes:
