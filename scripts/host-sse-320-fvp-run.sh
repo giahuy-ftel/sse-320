@@ -89,9 +89,10 @@ RUN_ARGS=(
   -C mps4_board.uart1.unbuffered_output=1
   -C mps4_board.uart2.out_file=-
   -C mps4_board.uart2.unbuffered_output=1
-  #  -C core_clk.mul=960000000
+  # -C core_clk.mul=960000000
   # -C mps4_board.subsystem.ethosu.extra_args="--fast"
-  # -C mps4_board.v_path=/home/giahuy/workspace/sse-320/sw/zephyrproject/IPC-SSE-320/projects/example/sources/vsi-interface/video/python
+  -C mps4_board.FPGA_SRAM_SIZE=16 #Allowed 1..16
+   -C mps4_board.v_path=/home/giahuy/workspace/sse-320/sw/zephyrproject/IPC-SSE-320/projects/example/sources/vsi-interface/video/python
 )
 
 if [[ "${ENABLE_GUI}" -eq 0 ]]; then
