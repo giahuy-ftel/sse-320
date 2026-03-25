@@ -112,7 +112,7 @@ const char *modelName = "$MODEL_NAME";
 #if (defined(CONFIG_SOC_SERIES_MPS3) || defined(CONFIG_SOC_SERIES_MPS4)) && \\
     DT_NODE_HAS_STATUS(DT_NODELABEL(ddr4), okay)
 #define TENSOR_ARENA_ATTR __aligned(NPU_ALIGN) __attribute__((section("tflm_arena")))
-#define MODEL_ATTR        __aligned(NPU_ALIGN) __attribute__((section("tflm_model")))
+#define MODEL_ATTR        __aligned(NPU_ALIGN) __attribute__((section(".rodata.tflm_model")))
 #else
 #define TENSOR_ARENA_ATTR __aligned(NPU_ALIGN) __attribute__((section(".noinit.tflm_arena")))
 #define MODEL_ATTR        __aligned(NPU_ALIGN) __attribute__((section(".rodata.tflm_model")))

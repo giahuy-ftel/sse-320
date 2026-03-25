@@ -9,7 +9,6 @@ This guide is for daily development after Zephyr is already pulled and set up on
   - `/home/$USER/workspace/sse-320/sw/zephyrproject`
 - MPS4 board qualifiers:
   - `mps4/corstone315/fvp`
-  - `mps4/corstone320/fvp`
 
 ## 1) Start and Enter Container
 
@@ -167,8 +166,84 @@ Run with FVP GUI (from host):
 ./scripts/host-sse-320-fvp-run.sh --gui
 ```
 
+## 7) Capture 244x244 Grayscale Input
 
-## 7) If BOARD Is Invalid
+To generate a `244x244` grayscale raw frame for the VSI video path, use:
+
+```bash
+python3 /home/$USER/workspace/sse-320/sw/zephyrproject/IPC-SSE-320/projects/example/sources/vsi-interface/video/python/video_writer.py --capture-gray244 --single-frame
+```
+
+This writes one grayscale frame to:
+
+```bash
+/tmp/video.raw
+```
+
+For continuous updates instead of a single frame:
+
+```bash
+python3 /home/$USER/workspace/sse-320/sw/zephyrproject/IPC-SSE-320/projects/example/sources/vsi-interface/video/python/video_writer.py --capture-gray244
+```
+
+By default, the script reads from the bundled `test.mp4`. You can also use a webcam or another file:
+
+```bash
+python3 /home/$USER/workspace/sse-320/sw/zephyrproject/IPC-SSE-320/projects/example/sources/vsi-interface/video/python/video_writer.py --capture-gray244 --single-frame --source 0
+python3 /home/$USER/workspace/sse-320/sw/zephyrproject/IPC-SSE-320/projects/example/sources/vsi-interface/video/python/video_writer.py --capture-gray244 --single-frame --source /path/to/input.mp4
+```
+
+## 8) Custom Resolution and Format
+
+The HDLCD build settings and the VSI raw input must match exactly:
+
+- width
+- height
+- pixel format
+
+If they do not match, the display output can look corrupted or like random noise.
+
+Example: `224x224` grayscale build in `IPC-SSE-320/projects/example/sources/CMakeLists.txt`:
+
+```cmake
+set(HDLCD_RES_WIDTH 224 CACHE STRING "HDLCD output width in pixels")
+set(HDLCD_RES_HEIGHT 224 CACHE STRING "HDLCD output height in pixels")
+set(HDLCD_PIXEL_FORMAT "GRAYSCALE8" CACHE STRING "HDLCD/VSI pixel format: GRAYSCALE8, BGR565, RGB888, or ARGB8888")
+
+set(HDLCD_TIMING_H_FRONT_PORCH "100" CACHE STRING "HDLCD horizontal front porch")
+set(HDLCD_TIMING_H_SYNC "5" CACHE STRING "HDLCD horizontal sync width")
+set(HDLCD_TIMING_H_BACK_PORCH "100" CACHE STRING "HDLCD horizontal back porch")
+set(HDLCD_TIMING_V_FRONT_PORCH "100" CACHE STRING "HDLCD vertical front porch")
+set(HDLCD_TIMING_V_SYNC "5" CACHE STRING "HDLCD vertical sync width")
+set(HDLCD_TIMING_V_BACK_PORCH "100" CACHE STRING "HDLCD vertical back porch")
+```
+
+Rebuild after changing these values:
+
+```bash
+cd /home/$USER/workspace/sse-320/sw/zephyrproject
+west build -p always -b mps4/corstone320/fvp IPC-SSE-320/projects/example
+```
+
+Then generate a matching raw input file:
+
+```bash
+python3 /home/$USER/workspace/sse-320/sw/zephyrproject/IPC-SSE-320/projects/example/sources/vsi-interface/video/python/video_writer.py --raw-format gray8 --frame-width 224 --frame-height 224 --raw-output /tmp/video.raw
+```
+
+Or capture from a camera:
+
+```bash
+python3 /home/$USER/workspace/sse-320/sw/zephyrproject/IPC-SSE-320/projects/example/sources/vsi-interface/video/python/camera_writer.py --camera-index 0 --raw-format gray8 --frame-width 224 --frame-height 224 --raw-output /tmp/video.raw
+```
+
+Notes:
+
+- Do not use `--capture-gray244` when the firmware is built for `224x224`; that preset writes `244x244` frames.
+- Grayscale VSI input now defaults to `/tmp/video.raw`.
+- Custom HDLCD timings may still need tuning. If a custom mode is unstable, keep the display at a known-good resolution such as `480x320` and place the smaller grayscale image inside that framebuffer instead.
+
+## 9) If BOARD Is Invalid
 
 Your workspace may still be pinned to an older Zephyr ref. Re-sync to latest:
 
@@ -182,7 +257,7 @@ Or pin a specific release:
 ./scripts/target-zephyr-setup.sh --ref v4.3.0
 ```
 
-## 8) End of Day
+## 10) End of Day
 
 Exit container shell:
 
