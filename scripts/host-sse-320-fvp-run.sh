@@ -23,12 +23,19 @@ ZEPHYR_ELF="${ROOT_DIR}/sw/zephyrproject/build/zephyr/zephyr.elf"
 PRINT_MODEL_HELP=0
 ENABLE_GUI=0
 
+add_headless_args() {
+  RUN_ARGS+=(
+    -C mps4_board.visualisation.disable-visualisation=1
+    -C vis_hdlcd.disable_visualisation=1
+  )
+}
+
 usage() {
   cat <<USAGE
 Usage: $(basename "$0") [--gui] [--help-model]
 
 Options:
-  --gui         Enable FVP visualisation window (default is headless).
+  --gui         Enable FVP visualisation window (uses DISPLAY, or SCREEN as fallback).
   --help-model  Print FVP model help and exit.
   -h, --help    Show this help and exit.
 USAGE
@@ -80,6 +87,9 @@ fi
 
 RUN_ARGS=(
   # Keep exactly aligned with Zephyr mps4 board.cmake / run_armfvp defaults.
+  # Match board overlay: SRAM=16 MiB, ISRAM(QSPI SRAM backing)=18 MiB.
+  -C mps4_board.FPGA_SRAM_SIZE=16
+  # -C mps4_board.QSPI_SRAM_SIZE=18
   -C mps4_board.subsystem.iotss3_systemcontrol.INITSVTOR_RST=0
   -C mps4_board.subsystem.cpu0.MPU_S=16
   -C mps4_board.subsystem.ethosu.num_macs=2048
@@ -96,16 +106,16 @@ RUN_ARGS=(
 )
 
 if [[ "${ENABLE_GUI}" -eq 0 ]]; then
-  RUN_ARGS+=(
-    -C mps4_board.visualisation.disable-visualisation=1
-    -C mps4_board.telnetterminal0.start_telnet=0
-    -C mps4_board.telnetterminal1.start_telnet=0
-    -C mps4_board.telnetterminal2.start_telnet=0
-    -C vis_hdlcd.disable_visualisation=1
-  )
+  add_headless_args
 else
   if [[ -z "${DISPLAY:-}" ]]; then
-    echo "Warning: --gui requested but DISPLAY is not set. GUI may fail." >&2
+    if [[ -n "${SCREEN:-}" ]]; then
+      export DISPLAY="${SCREEN}"
+      echo "Info: --gui requested, DISPLAY was unset, using SCREEN=${SCREEN}." >&2
+    else
+      echo "Warning: --gui requested but neither DISPLAY nor SCREEN is set. Falling back to headless mode." >&2
+      add_headless_args
+    fi
   fi
 fi
 

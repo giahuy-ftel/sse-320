@@ -55,6 +55,22 @@ Pass arguments directly to the model:
 ./scripts/host-sse-320-fvp-run.sh -- --list-params
 ```
 
+Run with GUI:
+
+```bash
+./scripts/host-sse-320-fvp-run.sh --gui
+```
+
+GUI mode requires a valid X display (`DISPLAY` set, or SSH with X11 forwarding).
+If `DISPLAY` is unavailable but `SCREEN` is set, the launcher will use `SCREEN` as a fallback display value.
+Example for VS Code or similar remote sessions where only `SCREEN` is available:
+
+```bash
+SCREEN=localhost:11.0 ./scripts/host-sse-320-fvp-run.sh --gui
+```
+
+If `DISPLAY` is unavailable, the script falls back to headless mode.
+
 ## Verify Installation
 
 Check installation directory exists:

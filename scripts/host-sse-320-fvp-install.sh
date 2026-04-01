@@ -75,6 +75,20 @@ if [[ -z "${ARCHIVE}" || ! -f "${ARCHIVE}" ]]; then
   exit 1
 fi
 
+if head -n 1 "${ARCHIVE}" | grep -q '^version https://git-lfs.github.com/spec/v1$'; then
+  echo "Error: ${ARCHIVE} is a Git LFS pointer, not the real .tgz archive." >&2
+  echo "Run these commands on host, then retry:" >&2
+  echo "  git lfs install" >&2
+  echo "  git lfs pull --include \"vp/FVP_Corstone_SSE-320*_Linux64.tgz\"" >&2
+  exit 1
+fi
+
+if ! tar -tzf "${ARCHIVE}" >/dev/null 2>&1; then
+  echo "Error: ${ARCHIVE} is not a valid gzip-compressed tar archive." >&2
+  echo "Re-download or re-fetch the FVP archive, then retry." >&2
+  exit 1
+fi
+
 INSTALLER="${VP_DIR}/FVP_Corstone_SSE-320.sh"
 
 echo "Using archive: ${ARCHIVE}"
