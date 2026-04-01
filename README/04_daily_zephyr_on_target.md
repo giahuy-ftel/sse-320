@@ -166,7 +166,16 @@ Run with FVP GUI (from host):
 ./scripts/host-sse-320-fvp-run.sh --gui
 ```
 
-## 7) Capture 244x244 Grayscale Input
+Note: GUI mode needs a valid X display (`DISPLAY` set, or SSH with X11 forwarding).
+If `DISPLAY` is unavailable but `SCREEN` is set, the launcher will use `SCREEN` as a fallback display value.
+Example for VS Code or similar remote sessions where only `SCREEN` is available:
+
+```bash
+SCREEN=localhost:11.0 ./scripts/host-sse-320-fvp-run.sh --gui
+```
+
+Without `DISPLAY`, the script falls back to headless mode.
+
 
 To generate a `244x244` grayscale raw frame for the VSI video path, use:
 
@@ -245,17 +254,20 @@ Notes:
 
 ## 9) If BOARD Is Invalid
 
-Your workspace may still be pinned to an older Zephyr ref. Re-sync to latest:
+Your workspace may be on an incompatible Zephyr ref for SDK `0.17.0`.
+Re-sync to the project default:
+
+```bash
+./scripts/target-zephyr-setup.sh --ref v4.3.0
+```
+
+If you intentionally want latest upstream:
 
 ```bash
 ./scripts/target-zephyr-setup.sh --ref main
 ```
 
-Or pin a specific release:
-
-```bash
-./scripts/target-zephyr-setup.sh --ref v4.3.0
-```
+Note: `main` may require a newer Zephyr SDK than `0.17.0`.
 
 ## 10) End of Day
 

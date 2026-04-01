@@ -21,7 +21,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
 DEFAULT_WORKSPACE="${ROOT_DIR}/sw/zephyrproject"
-DEFAULT_REF="main"
+DEFAULT_REF="v4.3.0"
 DEFAULT_REMOTE="https://github.com/zephyrproject-rtos/zephyr"
 
 WORKSPACE="${DEFAULT_WORKSPACE}"
@@ -114,7 +114,7 @@ fi
 
 cd "${WORKSPACE}"
 
-# Keep existing workspaces aligned with requested Zephyr ref (default: latest main).
+# Keep existing workspaces aligned with requested Zephyr ref (default: v4.3.0).
 if [[ -d zephyr/.git ]]; then
   git -C zephyr fetch --tags origin
   git -C zephyr checkout "${ZEPHYR_REF}"
