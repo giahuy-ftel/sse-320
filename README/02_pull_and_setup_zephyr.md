@@ -16,13 +16,14 @@ This flow is manual: you enter the Docker container yourself, then run the targe
 From project root on host:
 
 ```bash
-./scripts/host-docker-dev.sh run
+./scripts/host-docker-dev.sh up
 ./scripts/host-docker-dev.sh shell
 ```
 
 Then inside the container:
 
 ```bash
+cd /home/$USER/workspace/sse-320
 ./scripts/target-zephyr-setup.sh
 ```
 

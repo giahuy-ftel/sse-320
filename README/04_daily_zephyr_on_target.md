@@ -15,7 +15,7 @@ This guide is for daily development after Zephyr is already pulled and set up on
 From project root on host:
 
 ```bash
-./scripts/host-docker-dev.sh run
+./scripts/host-docker-dev.sh up
 ./scripts/host-docker-dev.sh shell
 ```
 
@@ -24,6 +24,7 @@ From project root on host:
 Inside container:
 
 ```bash
+cd /home/$USER/workspace/sse-320
 cd sw/zephyrproject
 source .venv/bin/activate
 ```

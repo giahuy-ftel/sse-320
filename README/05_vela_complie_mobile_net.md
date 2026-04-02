@@ -2,22 +2,23 @@
 
 This note shows how to compile:
 
-`/home/giahuy/workspace/sse-320/sw/vela-ethosu/models/mobilenet-v2-ethos-u85/mobilenet_v2_1.0_224_INT8.tflite`
+`/home/$USER/workspace/sse-320/sw/vela-ethosu/models/mobilenet-v2-ethos-u85/mobilenet_v2_1.0_224_INT8.tflite`
 
 for Ethos-U85 using Vela.
 
-## 1) Enter target env and activate venv
+## 1) Enter target env
 
 ```bash
-cd /home/giahuy/workspace/sse-320/sw/zephyrproject
-source .venv/bin/activate
-python -m pip install -U ethos-u-vela
+cd /home/$USER/workspace/sse-320
+vela --version
 ```
+
+Note: In this Docker image, `vela` is preinstalled globally (`/opt/vela-venv/bin/vela` on `PATH`).
 
 ## 2) Compile with Vela directly
 
 ```bash
-cd /home/giahuy/workspace/sse-320/sw/vela-ethosu/models/mobilenet-v2-ethos-u85
+cd /home/$USER/workspace/sse-320/sw/vela-ethosu/models/mobilenet-v2-ethos-u85
 
 vela mobilenet_v2_1.0_224_INT8.tflite \
   --accelerator-config ethos-u85-2048 \
@@ -39,11 +40,11 @@ Use repo helper script to produce `model.h`, `input.h`, `output.h` and sync to Z
 sudo apt-get update
 sudo apt-get install -y xxd
 
-cd /home/giahuy/workspace/sse-320
+cd /home/$USER/workspace/sse-320
 
-VELA_EXTRA_ARGS="--config /home/giahuy/workspace/sse-320/sw/vela-ethosu/models/mobilenet-v2-ethos-u85/u85_eval_with_TA_config_400_MHz.ini --system-config Ethos_U85_400MHz_SRAM_3.2_GBs_Flash_0.05_GBs --memory-mode Sram_Only" \
+VELA_EXTRA_ARGS="--config /home/$USER/workspace/sse-320/sw/vela-ethosu/models/mobilenet-v2-ethos-u85/u85_eval_with_TA_config_400_MHz.ini --system-config Ethos_U85_400MHz_SRAM_3.2_GBs_Flash_0.05_GBs --memory-mode Sram_Only" \
 ./scripts/target-vela-compile-model.sh \
-  --input-tflite /home/giahuy/workspace/sse-320/sw/vela-ethosu/models/mobilenet-v2-ethos-u85/mobilenet_v2_1.0_224_INT8.tflite \
+  --input-tflite /home/$USER/workspace/sse-320/sw/vela-ethosu/models/mobilenet-v2-ethos-u85/mobilenet_v2_1.0_224_INT8.tflite \
   --model-name mobilenet_v2_1_0_224_INT8_vela \
   --input-size 150528 \
   --arena-size 400000 \

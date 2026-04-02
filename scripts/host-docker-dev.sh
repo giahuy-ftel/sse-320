@@ -4,6 +4,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 COMPOSE_FILE="${ROOT_DIR}/docker/docker-compose.yml"
+PROJECT_NAME="$(basename "${ROOT_DIR}")"
 
 if [[ -n "${SUDO_USER:-}" && "${SUDO_USER}" != "root" ]]; then
   HOST_USER="${SUDO_USER}"
@@ -12,6 +13,8 @@ else
 fi
 
 export PROJECT_ROOT="${ROOT_DIR}"
+export PROJECT_NAME="${PROJECT_NAME}"
+export COMPOSE_PROJECT_NAME="$(echo "${PROJECT_NAME}" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9' '-')"-b mps4/corstone320
 export LOCAL_USER="${HOST_USER}"
 export LOCAL_UID="$(id -u "${HOST_USER}")"
 export LOCAL_GID="$(id -g "${HOST_USER}")"

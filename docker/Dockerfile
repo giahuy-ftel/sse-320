@@ -17,6 +17,7 @@ RUN apt-get update \
         device-tree-compiler \
         dfu-util \
         file \
+        flatbuffers-compiler \
         g++ \
         gcc \
         gcc-multilib \
@@ -47,7 +48,7 @@ RUN set -eux; \
 # Install Vela in its own venv and expose as a global command.
 RUN python3 -m venv /opt/vela-venv \
     && /opt/vela-venv/bin/pip install --no-cache-dir --upgrade pip \
-    && /opt/vela-venv/bin/pip install --no-cache-dir "numpy<2" ethos-u-vela \
+    && /opt/vela-venv/bin/pip install --no-cache-dir "numpy<2" ethos-u-vela west \
     && ln -sf /opt/vela-venv/bin/vela /usr/local/bin/vela
 
 RUN existing_group="$(getent group "${GID}" | cut -d: -f1 || true)" \
@@ -64,7 +65,7 @@ RUN existing_group="$(getent group "${GID}" | cut -d: -f1 || true)" \
        elif [ "${existing_user}" != "${USERNAME}" ] && ! id -u "${USERNAME}" >/dev/null 2>&1; then \
          usermod -l "${USERNAME}" -d "/home/${USERNAME}" -m -s /bin/bash "${existing_user}"; \
        fi \
-    && mkdir -p "/home/${USERNAME}/workspace/sse-320" \
+    && mkdir -p "/home/${USERNAME}/workspace" \
     && chown -R "${USERNAME}:${USERNAME}" "/home/${USERNAME}" \
     && echo "${USERNAME} ALL=(ALL) NOPASSWD:ALL" > "/etc/sudoers.d/${USERNAME}" \
     && chmod 0440 "/etc/sudoers.d/${USERNAME}"
@@ -74,9 +75,9 @@ ENV LOGNAME=${USERNAME}
 ENV HOME=/home/${USERNAME}
 ENV ZEPHYR_TOOLCHAIN_VARIANT=zephyr
 ENV ZEPHYR_SDK_INSTALL_DIR=/opt/zephyr-sdk-${ZEPHYR_SDK_VERSION}
-ENV PATH=/opt/vela-venv/bin:${PATH}
+ENV PATH=/opt/vela-venv/bin:/opt/zephyr-sdk-${ZEPHYR_SDK_VERSION}/arm-zephyr-eabi/bin:${PATH}
 
-WORKDIR /home/${USERNAME}/workspace/sse-320
+WORKDIR /home/${USERNAME}/workspace
 USER ${USERNAME}
 
 CMD ["bash"]

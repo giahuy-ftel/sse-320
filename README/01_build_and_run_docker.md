@@ -43,19 +43,37 @@ Run commands from the project root (`/home/<your-user>/workspace/sse-320`).
 ### 2) Build (if needed) and run container
 
 ```bash
-./scripts/host-docker-dev.sh run
+./scripts/host-docker-dev.sh up
 ```
 
-(`up` is equivalent to `run`)
+(`run` is still supported, `up` is recommended)
 
 ```bash
-./scripts/host-docker-dev.sh up
+./scripts/host-docker-dev.sh run
 ```
 
 ### 3) Open shell inside container
 
 ```bash
 ./scripts/host-docker-dev.sh shell
+```
+
+The shell starts at:
+
+```bash
+/home/$USER/workspace
+```
+
+Your repo is mounted at:
+
+```bash
+/home/$USER/workspace/sse-320
+```
+
+So move into the repo first:
+
+```bash
+cd /home/$USER/workspace/sse-320
 ```
 
 ### 4) Follow container logs
