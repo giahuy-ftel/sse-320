@@ -34,11 +34,28 @@ target_sources(app PRIVATE
     hal_display_mps4.c
     )
 
+get_property(_app_defs TARGET app PROPERTY COMPILE_DEFINITIONS)
+if(NOT _app_defs)
+    set(_app_defs "")
+endif()
+
+set(_display_defs "")
+if(DEFINED HDLCD_BYTES_PER_PIXEL AND NOT "${HDLCD_BYTES_PER_PIXEL}" STREQUAL ""
+   AND NOT "HDLCD_BYTES_PER_PIXEL=${HDLCD_BYTES_PER_PIXEL}" IN_LIST _app_defs)
+    list(APPEND _display_defs "HDLCD_BYTES_PER_PIXEL=${HDLCD_BYTES_PER_PIXEL}")
+endif()
+if(DEFINED HDLCD_RES_WIDTH AND NOT "${HDLCD_RES_WIDTH}" STREQUAL ""
+   AND NOT "HDLCD_RES_WIDTH=${HDLCD_RES_WIDTH}" IN_LIST _app_defs)
+    list(APPEND _display_defs "HDLCD_RES_WIDTH=${HDLCD_RES_WIDTH}")
+endif()
+if(DEFINED HDLCD_RES_HEIGHT AND NOT "${HDLCD_RES_HEIGHT}" STREQUAL ""
+   AND NOT "HDLCD_RES_HEIGHT=${HDLCD_RES_HEIGHT}" IN_LIST _app_defs)
+    list(APPEND _display_defs "HDLCD_RES_HEIGHT=${HDLCD_RES_HEIGHT}")
+endif()
+
 target_compile_definitions(app
     PRIVATE
-    HDLCD_BYTES_PER_PIXEL=${HDLCD_BYTES_PER_PIXEL}
-    HDLCD_RES_WIDTH=${HDLCD_RES_WIDTH}
-    HDLCD_RES_HEIGHT=${HDLCD_RES_HEIGHT}
+    ${_display_defs}
     $<$<BOOL:${DISPLAY_TITLE_EN}>:DISPLAY_TITLE_STRING=\"${DISPLAY_TITLE_STRING}\">
     )
 

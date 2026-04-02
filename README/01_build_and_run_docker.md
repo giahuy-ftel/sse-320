@@ -76,6 +76,12 @@ Run commands from the project root (`/home/<your-user>/workspace/sse-320`).
 sse-320-zephyr
 ```
 
+## Next Step
+
+After entering the container, follow the standalone Zephyr setup guide:
+
+- `README/07_standalone_zephyr_project.md`
+
 ## Troubleshooting
 
 ### `docker: command not found`

@@ -1,5 +1,8 @@
 manifest:
   version: "0.13"
+  group-filter:
+    - +optional
+    - -babblesim
 
   defaults:
     remote: zephyrproject
@@ -12,7 +15,21 @@ manifest:
     - name: zephyr
       path: zephyr
       revision: v4.3.0
-      import: true
+      clone-depth: 1
+      import:
+        name-allowlist:
+          - cmsis
+          - cmsis-nn
+          - cmsis_6
+          - hal_ethos_u
+          - mbedtls
+          - tflite-micro
+          - trusted-firmware-m
+    - name: executorch
+      url: https://github.com/pytorch/executorch
+      revision: viable/strict
+      path: modules/lib/executorch
+      clone-depth: 1
 
   self:
     path: IPC-SSE-320
