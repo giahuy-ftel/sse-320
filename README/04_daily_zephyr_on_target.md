@@ -6,7 +6,7 @@ This guide is for daily development after Zephyr is already pulled and set up on
 
 - Work happens inside Docker target container
 - Zephyr workspace path:
-  - `/home/$USER/workspace/sse-320/sw/zephyrproject`
+  - `sw`
 - MPS4 board qualifiers:
   - `mps4/corstone315/fvp`
 
@@ -24,7 +24,7 @@ From project root on host:
 Inside container:
 
 ```bash
-cd sw/zephyrproject
+cd sw
 source .venv/bin/activate
 ```
 
@@ -57,7 +57,7 @@ vela --version
 Inside container:
 
 ```bash
-cd sw/zephyrproject
+cd sw
 west update
 west zephyr-export
 ```
@@ -73,7 +73,7 @@ pip install -r zephyr/scripts/requirements.txt
 Hello World (Corstone-320 FVP):
 
 ```bash
-cd sw/zephyrproject
+cd sw
 west build -p always -b mps4/corstone320/fvp zephyr/samples/hello_world
 ```
 
@@ -125,14 +125,14 @@ ACCELERATOR_CONFIG=ethos-u85-2048 VELA_EXTRA_ARGS="--verbose-all" ./scripts/targ
 Build sample with the person-detection model:
 
 ```bash
-cd sw/zephyrproject
+cd sw
 west build -p always -b mps4/corstone320/fvp zephyr/samples/modules/tflite-micro/tflm_ethosu -- -DTFLM_ETHOSU_MODEL=person_detection_int8 -DCONFIG_ETHOS_U85_2048=y
 ```
 
 Build with Timing Adapter enabled (Corstone-320 TA overlay):
 
 ```bash
-cd sw/zephyrproject
+cd sw
 west build -p always -b mps4/corstone320/fvp zephyr/samples/modules/tflite-micro/tflm_ethosu -- -DTFLM_ETHOSU_MODEL=person_detection_int8 -DCONFIG_ETHOS_U85_2048=y -DDTC_OVERLAY_FILE=boards/mps4_corstone320_fvp.ta.overlay
 ```
 
@@ -143,7 +143,7 @@ Note: full Ethos-U path requires `CONFIG_TAINT_BLOBS_TFLM_ETHOSU=y` (enabled by 
 Inside container, point `west -t run` to host-installed FVP binary directory (mounted into container):
 
 ```bash
-export ARMFVP_BIN_PATH=/home/$USER/workspace/sse-320/vp/FVP_Corstone_SSE-320/models/Linux64_GCC-9.3
+export ARMFVP_BIN_PATH=vp/FVP_Corstone_SSE-320/models/Linux64_GCC-9.3
 ```
 
 Then run current build:
@@ -180,7 +180,7 @@ Without `DISPLAY`, the script falls back to headless mode.
 To generate a `244x244` grayscale raw frame for the VSI video path, use:
 
 ```bash
-python3 /home/$USER/workspace/sse-320/sw/zephyrproject/IPC-SSE-320/projects/example/sources/vsi-interface/video/python/video_writer.py --capture-gray244 --single-frame
+python3 sw/IPC-SSE-320/projects/ipc/sources/vsi-interface/video/python/video_writer.py --capture-gray244 --single-frame
 ```
 
 This writes one grayscale frame to:
@@ -192,14 +192,14 @@ This writes one grayscale frame to:
 For continuous updates instead of a single frame:
 
 ```bash
-python3 /home/$USER/workspace/sse-320/sw/zephyrproject/IPC-SSE-320/projects/example/sources/vsi-interface/video/python/video_writer.py --capture-gray244
+python3 sw/IPC-SSE-320/projects/ipc/sources/vsi-interface/video/python/video_writer.py --capture-gray244
 ```
 
 By default, the script reads from the bundled `test.mp4`. You can also use a webcam or another file:
 
 ```bash
-python3 /home/$USER/workspace/sse-320/sw/zephyrproject/IPC-SSE-320/projects/example/sources/vsi-interface/video/python/video_writer.py --capture-gray244 --single-frame --source 0
-python3 /home/$USER/workspace/sse-320/sw/zephyrproject/IPC-SSE-320/projects/example/sources/vsi-interface/video/python/video_writer.py --capture-gray244 --single-frame --source /path/to/input.mp4
+python3 sw/IPC-SSE-320/projects/ipc/sources/vsi-interface/video/python/video_writer.py --capture-gray244 --single-frame --source 0
+python3 sw/IPC-SSE-320/projects/ipc/sources/vsi-interface/video/python/video_writer.py --capture-gray244 --single-frame --source /path/to/input.mp4
 ```
 
 ## 8) Custom Resolution and Format
@@ -212,7 +212,7 @@ The HDLCD build settings and the VSI raw input must match exactly:
 
 If they do not match, the display output can look corrupted or like random noise.
 
-Example: `224x224` grayscale build in `IPC-SSE-320/projects/example/sources/CMakeLists.txt`:
+Example: `224x224` grayscale build in `IPC-SSE-320/projects/ipc/sources/CMakeLists.txt`:
 
 ```cmake
 set(HDLCD_RES_WIDTH 224 CACHE STRING "HDLCD output width in pixels")
@@ -230,20 +230,20 @@ set(HDLCD_TIMING_V_BACK_PORCH "100" CACHE STRING "HDLCD vertical back porch")
 Rebuild after changing these values:
 
 ```bash
-cd /home/$USER/workspace/sse-320/sw/zephyrproject
-west build -p always -b mps4/corstone320/fvp IPC-SSE-320/projects/example
+cd sw
+west build -p always -b mps4/corstone320/fvp IPC-SSE-320/projects/ipc
 ```
 
 Then generate a matching raw input file:
 
 ```bash
-python3 /home/$USER/workspace/sse-320/sw/zephyrproject/IPC-SSE-320/projects/example/sources/vsi-interface/video/python/video_writer.py --raw-format gray8 --frame-width 224 --frame-height 224 --raw-output /tmp/video.raw
+python3 sw/IPC-SSE-320/projects/ipc/sources/vsi-interface/video/python/video_writer.py --raw-format gray8 --frame-width 224 --frame-height 224 --raw-output /tmp/video.raw
 ```
 
 Or capture from a camera:
 
 ```bash
-python3 /home/$USER/workspace/sse-320/sw/zephyrproject/IPC-SSE-320/projects/example/sources/vsi-interface/video/python/camera_writer.py --camera-index 0 --raw-format gray8 --frame-width 224 --frame-height 224 --raw-output /tmp/video.raw
+python3 sw/IPC-SSE-320/projects/ipc/sources/vsi-interface/video/python/camera_writer.py --camera-index 0 --raw-format gray8 --frame-width 224 --frame-height 224 --raw-output /tmp/video.raw
 ```
 
 Notes:

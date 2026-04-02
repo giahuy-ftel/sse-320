@@ -7,12 +7,12 @@ This guide explains how to feed video frames into the example app using:
 
 Script:
 
-`/home/giahuy/workspace/sse-320/sw/zephyrproject/IPC-SSE-320/projects/example/sources/vsi-interface/video/python/camera_writer.py`
+`sw/IPC-SSE-320/projects/ipc/sources/vsi-interface/video/python/camera_writer.py`
 
 ## 1) Go to writer folder
 
 ```bash
-cd /home/giahuy/workspace/sse-320/sw/zephyrproject/IPC-SSE-320/projects/example/sources/vsi-interface/video/python
+cd sw/IPC-SSE-320/projects/ipc/sources/vsi-interface/video/python
 ```
 
 ## 2) Camera input (default)

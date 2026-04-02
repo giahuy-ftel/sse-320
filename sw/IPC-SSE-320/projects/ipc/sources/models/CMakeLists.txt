@@ -1,0 +1,10 @@
+file(GLOB MODEL_SOURCE
+    ${CMAKE_CURRENT_SOURCE_DIR}/${TARGET_MODEL}/*.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/${TARGET_MODEL}/*.c
+)
+
+target_sources(app PRIVATE 
+    ${MODEL_SOURCE}
+    )
+
+target_include_directories(app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/${TARGET_MODEL})

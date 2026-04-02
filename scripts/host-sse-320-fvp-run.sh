@@ -18,7 +18,7 @@ ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 # Repo-specific defaults for this project.
 INSTALL_DIR="${ROOT_DIR}/vp/FVP_Corstone_SSE-320"
 MODEL_BIN="${INSTALL_DIR}/models/Linux64_GCC-9.3/FVP_Corstone_SSE-320"
-ZEPHYR_ELF="${ROOT_DIR}/sw/zephyrproject/build/zephyr/zephyr.elf"
+ZEPHYR_ELF="${ROOT_DIR}/sw/build/zephyr/zephyr.elf"
 
 PRINT_MODEL_HELP=0
 ENABLE_GUI=0
@@ -102,7 +102,7 @@ RUN_ARGS=(
   # -C core_clk.mul=960000000
   # -C mps4_board.subsystem.ethosu.extra_args="--fast"
   -C mps4_board.FPGA_SRAM_SIZE=16 #Allowed 1..16
-   -C mps4_board.v_path=/home/giahuy/workspace/sse-320/sw/zephyrproject/IPC-SSE-320/projects/example/sources/vsi-interface/video/python
+  -C mps4_board.v_path="${ROOT_DIR}/sw/IPC-SSE-320/projects/ipc/sources/vsi-interface/video/python"
 )
 
 if [[ "${ENABLE_GUI}" -eq 0 ]]; then

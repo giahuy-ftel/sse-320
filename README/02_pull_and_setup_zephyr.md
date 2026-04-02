@@ -2,6 +2,25 @@
 
 This flow is manual: you enter the Docker container yourself, then run the target setup script.
 
+## Standalone IPC-SSE-320 Manifest (Recommended)
+
+The project now includes a standalone manifest repo at:
+
+- `sw/IPC-SSE-320/west.yml`
+
+From inside container:
+
+```bash
+cd sw
+west init -l IPC-SSE-320
+west update
+west zephyr-export
+python3 -m pip install -r zephyr/scripts/requirements.txt
+west build -p always -b mps4/corstone320/fvp IPC-SSE-320/projects/ipc
+```
+
+See `sw/IPC-SSE-320/README.md` for details.
+
 ## Script
 
 - `scripts/target-zephyr-setup.sh` (run this inside container)
@@ -29,8 +48,8 @@ Then inside the container:
 What the target script does:
 
 1. Ensures required build tools exist in container
-2. Creates Zephyr workspace at `sw/zephyrproject`
-3. Creates virtualenv at `sw/zephyrproject/.venv`
+2. Creates Zephyr workspace at `sw`
+3. Creates virtualenv at `sw/.venv`
 4. Initializes/syncs Zephyr with ref `v4.3.0` by default (pinned for Zephyr SDK `0.17.0` compatibility)
 5. Runs `west update`, `west zephyr-export`
 6. Installs Zephyr Python requirements
@@ -70,7 +89,7 @@ If you change Docker image files, rebuild and recreate the container from the ho
 
 ```bash
 ./scripts/target-zephyr-setup.sh --ref v4.3.0
-./scripts/target-zephyr-setup.sh --workspace /home/$USER/workspace/sse-320/sw/zephyrproject
+./scripts/target-zephyr-setup.sh --workspace sw
 ./scripts/target-zephyr-setup.sh --remote https://github.com/<org>/zephyr
 ```
 

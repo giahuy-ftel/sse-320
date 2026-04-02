@@ -1,0 +1,18 @@
+# Zephyr/CMake build outputs
+build/
+cmake-build-*/
+CMakeCache.txt
+CMakeFiles/
+
+# Ninja
+.ninja_deps
+.ninja_log
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Editor/OS temp files
+*.swp
+*.swo
+.DS_Store

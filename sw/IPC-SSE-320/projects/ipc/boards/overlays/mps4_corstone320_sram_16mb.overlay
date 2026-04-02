@@ -1,0 +1,33 @@
+/*
+ * User overlay:
+ * - Override Corstone-320 SRAM region to 16 MiB.
+ * - Override Corstone-320 ISRAM region to 18 MiB.
+ *
+ * Base board definition in Zephyr:
+ *   zephyr/boards/arm/mps4/mps4_corstone320_fvp.dts
+ */
+
+/ {
+	chosen {
+		/* Terminal 0 */
+		zephyr,console = &uart0;
+		/* Terminal 1 */
+		zephyr,shell-uart = &uart1;
+	};
+};
+
+&uart0 {
+	status = "okay";
+};
+
+&uart1 {
+	status = "okay";
+};
+
+&sram {
+	reg = <0x12000000 0x01000000>; /* 16 MiB */
+};
+
+&isram {
+	reg = <0x31000000 0x01200000>; /* 18 MiB */
+};

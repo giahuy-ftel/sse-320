@@ -73,7 +73,7 @@ Run commands from the project root (`/home/<your-user>/workspace/sse-320`).
 ## Expected Container Name
 
 ```bash
-sse-320-dev
+sse-320-zephyr
 ```
 
 ## Troubleshooting

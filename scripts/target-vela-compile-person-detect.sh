@@ -11,7 +11,7 @@ fi
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd -- "${SCRIPT_DIR}/.." && pwd)"
 
-INPUT_TFLITE_DEFAULT="${ROOT_DIR}/sw/zephyrproject/optional/modules/lib/tflite-micro/tensorflow/lite/micro/models/person_detect.tflite"
+INPUT_TFLITE_DEFAULT="${ROOT_DIR}/sw/optional/modules/lib/tflite-micro/tensorflow/lite/micro/models/person_detect.tflite"
 OUTPUT_MODEL_DIR_DEFAULT="${ROOT_DIR}/sw/vela-ethosu/models/person_detection_int8"
 
 INPUT_TFLITE="${INPUT_TFLITE:-${INPUT_TFLITE_DEFAULT}}"

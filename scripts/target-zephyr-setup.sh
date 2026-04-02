@@ -20,7 +20,7 @@ fi
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
-DEFAULT_WORKSPACE="${ROOT_DIR}/sw/zephyrproject"
+DEFAULT_WORKSPACE="${ROOT_DIR}/sw"
 DEFAULT_REF="v4.3.0"
 DEFAULT_REMOTE="https://github.com/zephyrproject-rtos/zephyr"
 

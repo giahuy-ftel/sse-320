@@ -159,7 +159,7 @@ If runtime says input tensor mismatch, update input.h size.
 TXT
 
 if [[ "$SYNC_ZEPHYR" -eq 1 ]]; then
-  Z_DIR="$ROOT_DIR/sw/zephyrproject/zephyr/samples/modules/tflite-micro/tflm_ethosu/src/models/$MODEL_NAME"
+  Z_DIR="$ROOT_DIR/sw/zephyr/samples/modules/tflite-micro/tflm_ethosu/src/models/$MODEL_NAME"
   mkdir -p "$Z_DIR"
   cp -f "$OUT_DIR/model.h" "$OUT_DIR/input.h" "$OUT_DIR/output.h" "$OUT_DIR/README.md" "$Z_DIR/"
   echo "Synced to Zephyr sample: $Z_DIR"

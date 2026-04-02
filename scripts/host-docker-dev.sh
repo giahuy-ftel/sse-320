@@ -36,7 +36,7 @@ is_dev_running() {
 }
 
 ensure_image_exists() {
-  if ! docker image inspect sse-320-dev:latest >/dev/null 2>&1; then
+  if ! docker image inspect sse-320-zephyr:latest >/dev/null 2>&1; then
     docker compose -f "${COMPOSE_FILE}" build
   fi
 }

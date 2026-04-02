@@ -1,4 +1,8 @@
-sw/zephyrproject
 vp/**
 !vp/FVP_Corstone_SSE-320_11.27_25_Linux64.tgz
-!sw/zephyrproject/IPC-SSE-320
+sw/.west
+sw/zephyr
+sw/modules
+sw/bootloader
+sw/tools
+sw/optional

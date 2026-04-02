@@ -7,8 +7,8 @@ services:
         USERNAME: ${LOCAL_USER:-developer}
         UID: ${LOCAL_UID:-1000}
         GID: ${LOCAL_GID:-1000}
-    image: sse-320-dev:latest
-    container_name: sse-320-dev
+    image: sse-320-zephyr:latest
+    container_name: sse-320-zephyr
     user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
     stdin_open: true
     tty: true
