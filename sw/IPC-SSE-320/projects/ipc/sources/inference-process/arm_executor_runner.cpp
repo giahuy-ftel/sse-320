@@ -100,6 +100,14 @@
 #include <utility>
 #include <vector>
 #include <zephyr/kernel.h>
+#if __has_include(<cmsis_core.h>)
+#include <cmsis_core.h>
+#endif
+#if __has_include(<m-profile/armv8m_pmu.h>)
+#include <m-profile/armv8m_pmu.h>
+#elif __has_include(<pmu_armv8.h>)
+#include <pmu_armv8.h>
+#endif
 
 #include "arm_memory_allocator.h"
 #include "arm_perf_monitor.h"
@@ -276,8 +284,20 @@ unsigned char* ethosu_fast_scratch = dedicated_sram;
 }
 #endif
 
+namespace {
+bool g_cpu_pmu_enabled = false;
+}
+
 void et_pal_init(void) {
-  // Zephyr integration path: keep PAL init minimal.
+#if defined(PMU_CNTENSET_CCNTR_ENABLE_Msk) && defined(DCB_DEMCR_TRCENA_Msk)
+  DCB->DEMCR |= DCB_DEMCR_TRCENA_Msk; // Enable trace/PMU block
+  ARM_PMU_Enable();
+  ARM_PMU_CYCCNT_Reset();
+  ARM_PMU_CNTR_Enable(PMU_CNTENSET_CCNTR_ENABLE_Msk);
+  g_cpu_pmu_enabled = true;
+#else
+  g_cpu_pmu_enabled = false;
+#endif
 }
 
 /**
@@ -297,6 +317,11 @@ ET_NORETURN void et_pal_abort(void) {
 }
 
 et_timestamp_t et_pal_current_ticks(void) {
+#if defined(PMU_CNTENSET_CCNTR_ENABLE_Msk)
+  if (g_cpu_pmu_enabled) {
+    return static_cast<et_timestamp_t>(ARM_PMU_Get_CCNTR());
+  }
+#endif
   return static_cast<et_timestamp_t>(k_cycle_get_32());
 }
 

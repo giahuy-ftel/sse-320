@@ -29,6 +29,7 @@ set(HDLCD_TIMING_V_BACK_PORCH "100" CACHE STRING "HDLCD vertical back porch")
 # This must be large enough for the Vela-compiled model's fast-memory region.
 set(ETHOS_U_NPU_CACHE_SIZE 1600000 CACHE STRING "Ethos-U dedicated fast-memory buffer size in bytes")
 set(NPU_CLK_HZ 900000000ULL)
+add_compile_definitions(NPU_CLK_HZ=${NPU_CLK_HZ})
 
 add_subdirectory(platform/mps4)
 add_subdirectory(module)

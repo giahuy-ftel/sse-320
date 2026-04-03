@@ -6,6 +6,9 @@
 
 #include <array>
 #include <cinttypes>
+#if __has_include(<zephyr/kernel.h>)
+#include <zephyr/kernel.h>
+#endif
 
 #include "arm_perf_monitor.h"
 
@@ -42,6 +45,13 @@ std::array<uint64_t, ethosu_pmuCountersUsed> ethosu_pmuEventCounts = {0};
 // ethosu_pmuCountersUsed should match numbers of counters setup in
 // ethosu_inference_begin() and not be more then the HW supports
 static_assert(ETHOSU_PMU_NCOUNTERS >= ethosu_pmuCountersUsed);
+
+double cycles_to_ms(uint64_t cycles, uint64_t hz) {
+  if (hz == 0U) {
+    return 0.0;
+  }
+  return (1000.0 * static_cast<double>(cycles)) / static_cast<double>(hz);
+}
 
 } // namespace
 
@@ -173,6 +183,23 @@ void StopMeasurements(int num_inferences) {
       cycle_count,
       (double)cycle_count / num_inferences);
 
+#if defined(CONFIG_SYS_CLOCK_HW_CYCLES_PER_SEC)
+  const uint64_t cpu_hz = static_cast<uint64_t>(sys_clock_hw_cycles_per_sec());
+  ET_LOG(
+      Info,
+      "Estimated inference time: %.3f ms (CPU @ %" PRIu64 " Hz)",
+      cycles_to_ms(cycle_count, cpu_hz),
+      cpu_hz);
+  ET_LOG(
+      Info,
+      "Estimated delegate CPU time: %.3f ms",
+      cycles_to_ms(ethosu_ArmBackendExecuteCycleCount, cpu_hz));
+  ET_LOG(
+      Info,
+      "Estimated CPU wait-for-NPU time: %.3f ms",
+      cycles_to_ms(ethosu_ArmWhenNPURunCycleCount, cpu_hz));
+#endif
+
   ET_LOG(
       Info,
       "NOTE: CPU cycle values and ratio calculations require FPGA and identical CPU/NPU frequency");
@@ -207,6 +234,13 @@ void StopMeasurements(int num_inferences) {
       "ethosu_pmu_cycle_cntr : % " PRIu64 " (%.2f per inference)",
       ethosu_pmuCycleCount,
       (double)ethosu_pmuCycleCount / num_inferences);
+#if defined(NPU_CLK_HZ)
+  ET_LOG(
+      Info,
+      "Estimated NPU active time: %.3f ms (NPU @ %" PRIu64 " Hz)",
+      cycles_to_ms(ethosu_pmuCycleCount, static_cast<uint64_t>(NPU_CLK_HZ)),
+      static_cast<uint64_t>(NPU_CLK_HZ));
+#endif
 
   for (size_t i = 0; i < ethosu_pmuCountersUsed; i++) {
     ET_LOG(
