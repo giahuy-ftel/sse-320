@@ -68,7 +68,6 @@ static int platform_set_hdlcd_framebuffer_base(uintptr_t addr);
 
 int platform_init(void)
 {
-    int err = 0;
     int state;
     // SystemCoreClockUpdate();    /* From start up code */
 
@@ -97,8 +96,8 @@ int platform_init(void)
 #if defined(ETHOS_U_NPU_TIMING_ADAPTER_ENABLED)
     /* If the platform has timing adapter blocks along with Ethos-U core
      * block, initialise them here. */
-    if (0 != (err = arm_ethosu_timing_adapter_init())) {
-        return err;
+    if (0 != (state = arm_ethosu_timing_adapter_init())) {
+        return state;
     }
 #endif /* ETHOS_U_NPU_TIMING_ADAPTER_ENABLED */
 
@@ -113,7 +112,7 @@ int platform_init(void)
 #endif /* ARM_NPU */
 
     /* Set the frame buffer for hdlcd first*/
-    platform_set_hdlcd_framebuffer_base(s_display_frame);
+    platform_set_hdlcd_framebuffer_base((uintptr_t)s_display_frame);
 
     /* Initialise HDLCD device. */
     if (0 != (state = platform_hdlcd_init())) {
@@ -139,7 +138,7 @@ const char* platform_name(void)
 #define MASK_BITS(arg, msb, lsb)        (int)((arg) & CREATE_MASK(msb, lsb))
 #define EXTRACT_BITS(arg, msb, lsb)     (int)(MASK_BITS(arg, msb, lsb) >> (lsb))
 
-static int verify_platform(void)
+__attribute__((unused)) static int verify_platform(void)
 {
     uint32_t id = 0;
     uint32_t fpgaid = 0;
@@ -152,14 +151,14 @@ static int verify_platform(void)
     /* Initialise the LEDs as the switches are */
     MPS4_FPGAIO->LED = MPS4_FPGAIO->SWITCHES & 0xFF;
 
-    LOG_INF("Processor internal clock: %" PRIu32 "Hz", get_mps4_core_clock());
+    LOG_INF("Processor internal clock: %" PRIu32 "Hz", MPS4_SCC->CFG_ACLK);
 
     /* Get revision APP_INFOrmation from various registers */
     rev = MPS4_SCC->CFG_REG4;
     fpgaid = MPS4_SCC->SCC_ID;
     aid = MPS4_SCC->SCC_AID;
     apnote = EXTRACT_BITS(fpgaid, 15, 4);
-    fpga_clk = get_mps4_core_clock();
+    fpga_clk = MPS4_SCC->CFG_ACLK;
 
     LOG_INF("V2M-MPS4 revision %c", (char)(rev + ascii_A));
     LOG_INF("Application Note AN%" PRIx32 ", Revision %c", apnote,

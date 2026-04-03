@@ -66,7 +66,11 @@ case "${cmd}" in
     docker compose -f "${COMPOSE_FILE}" down
     ;;
   shell)
-    docker compose -f "${COMPOSE_FILE}" exec dev bash
+    if ! is_dev_running; then
+      ensure_image_exists
+      docker compose -f "${COMPOSE_FILE}" up -d
+    fi
+    docker exec -it -w "/home/${LOCAL_USER}/workspace/sse-320" sse-320-zephyr bash
     ;;
   logs)
     docker compose -f "${COMPOSE_FILE}" logs -f

@@ -1,5 +1,4 @@
 add_subdirectory(driver/mali-c55)
-
 add_subdirectory(inference-process)
 
 set(TARGET_SUBSYSTEM sse-320)
@@ -19,20 +18,17 @@ set(HDLCD_PIXEL_FORMAT "BGR565" CACHE STRING "HDLCD/VSI pixel format: GRAYSCALE8
 set_property(CACHE HDLCD_PIXEL_FORMAT PROPERTY STRINGS GRAYSCALE8 BGR565 RGB888 ARGB8888)
 
 # Optional custom HDLCD timing values. Leave empty to use built-in presets.
-set(HDLCD_TIMING_H_FRONT_PORCH "1" CACHE STRING "HDLCD horizontal front porch")
-set(HDLCD_TIMING_H_SYNC "1" CACHE STRING "HDLCD horizontal sync width")
-set(HDLCD_TIMING_H_BACK_PORCH "1" CACHE STRING "HDLCD horizontal back porch")
-set(HDLCD_TIMING_V_FRONT_PORCH "1" CACHE STRING "HDLCD vertical front porch")
-set(HDLCD_TIMING_V_SYNC "1" CACHE STRING "HDLCD vertical sync width")
-set(HDLCD_TIMING_V_BACK_PORCH "1" CACHE STRING "HDLCD vertical back porch")
+set(HDLCD_TIMING_H_FRONT_PORCH "100" CACHE STRING "HDLCD horizontal front porch")
+set(HDLCD_TIMING_H_SYNC "5" CACHE STRING "HDLCD horizontal sync width")
+set(HDLCD_TIMING_H_BACK_PORCH "100" CACHE STRING "HDLCD horizontal back porch")
+set(HDLCD_TIMING_V_FRONT_PORCH "100" CACHE STRING "HDLCD vertical front porch")
+set(HDLCD_TIMING_V_SYNC "5" CACHE STRING "HDLCD vertical sync width")
+set(HDLCD_TIMING_V_BACK_PORCH "100" CACHE STRING "HDLCD vertical back porch")
 
 # Dedicated fast-memory buffer size in bytes for Ethos-U spilling.
 # This must be large enough for the Vela-compiled model's fast-memory region.
 set(ETHOS_U_NPU_CACHE_SIZE 1600000 CACHE STRING "Ethos-U dedicated fast-memory buffer size in bytes")
-set(NPU_CLK_HZ 400000000ULL)
-
-set(TARGET_MODEL mobilenet)
+set(NPU_CLK_HZ 900000000ULL)
 
 add_subdirectory(platform/mps4)
 add_subdirectory(module)
-add_subdirectory(models)

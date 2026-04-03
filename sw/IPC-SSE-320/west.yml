@@ -23,7 +23,7 @@ manifest:
           - cmsis_6
           - hal_ethos_u
           - mbedtls
-          - tflite-micro
+          # - tflite-micro
           - trusted-firmware-m
     - name: executorch
       url: https://github.com/pytorch/executorch

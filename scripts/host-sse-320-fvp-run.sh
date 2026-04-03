@@ -27,6 +27,11 @@ add_headless_args() {
   RUN_ARGS+=(
     -C mps4_board.visualisation.disable-visualisation=1
     -C vis_hdlcd.disable_visualisation=1
+    # Prevent FVP from auto-launching xterm/telnet clients in headless sessions.
+    -C mps4_board.telnetterminal0.start_telnet=0
+    -C mps4_board.telnetterminal1.start_telnet=0
+    -C mps4_board.telnetterminal2.start_telnet=0
+    -C mps4_board.telnetterminal5.start_telnet=0
   )
 }
 
@@ -88,8 +93,8 @@ fi
 RUN_ARGS=(
   # Keep exactly aligned with Zephyr mps4 board.cmake / run_armfvp defaults.
   # Match board overlay: SRAM=16 MiB, ISRAM(QSPI SRAM backing)=18 MiB.
-  -C mps4_board.FPGA_SRAM_SIZE=16
-  # -C mps4_board.QSPI_SRAM_SIZE=18
+  -C mps4_board.FPGA_SRAM_SIZE=16 #Allowed 1..16
+  -C mps4_board.QSPI_SRAM_SIZE=18
   -C mps4_board.subsystem.iotss3_systemcontrol.INITSVTOR_RST=0
   -C mps4_board.subsystem.cpu0.MPU_S=16
   -C mps4_board.subsystem.ethosu.num_macs=2048
@@ -99,9 +104,8 @@ RUN_ARGS=(
   -C mps4_board.uart1.unbuffered_output=1
   -C mps4_board.uart2.out_file=-
   -C mps4_board.uart2.unbuffered_output=1
-  # -C core_clk.mul=960000000
-  # -C mps4_board.subsystem.ethosu.extra_args="--fast"
-  -C mps4_board.FPGA_SRAM_SIZE=16 #Allowed 1..16
+  -C core_clk.mul=960000000
+  -C mps4_board.subsystem.ethosu.extra_args="--fast"
   -C mps4_board.v_path="${ROOT_DIR}/sw/IPC-SSE-320/projects/ipc/sources/vsi-interface/video/python"
 )
 

@@ -53,9 +53,22 @@ python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
 python -m pip install -r zephyr/scripts/requirements.txt
+python -m pip install torchgen && python -m pip install -e modules/lib/executorch --no-build-isolation
 ```
 
-Important: verify Python points to your project venv (not `/opt/vela-venv`):
+If your shell is already at `~/workspace/sse-320/sw`, do not run `cd sw` again.
+
+If you see `bash: .venv/bin/activate: No such file or directory`, create it first:
+
+```bash
+cd ~/workspace/sse-320/sw
+python3 -m venv .venv
+source .venv/bin/activate
+python -m ensurepip --upgrade
+python -m pip install -r zephyr/scripts/requirements.txt
+```
+
+Important: verify Python points to your project venv:
 
 ```bash
 which python
@@ -93,7 +106,7 @@ After `west update`, initialize ExecuTorch submodules and install helper deps:
 cd modules/lib/executorch
 git submodule sync
 git submodule update --init --recursive
-./install_executorch.sh --minimal --editable
+./install_executorch.sh --editable
 ```
 
 ## Notes
@@ -102,8 +115,7 @@ git submodule update --init --recursive
 - Workspace root is `sw/` (not `sw/zephyrproject`).
 - If `west` is still not found, verify the venv is active:
   - `source sw/.venv/bin/activate`
-- If `pip install` fails with permission under `/opt/vela-venv`, reactivate project venv:
-  - `cd sw && source .venv/bin/activate && hash -r`
+- Prefer `python -m pip ...` instead of plain `pip ...` in this workspace.
 - If ExecuTorch install fails with `pybind11::module` and missing `/usr/include/python3.12`,
   install Python dev headers in container, then retry:
   - `sudo apt-get update && sudo apt-get install -y python3-dev python3.12-dev`

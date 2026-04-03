@@ -1,10 +1,2 @@
-file(GLOB MODEL_SOURCE
-    ${CMAKE_CURRENT_SOURCE_DIR}/${TARGET_MODEL}/*.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/${TARGET_MODEL}/*.c
-)
-
-target_sources(app PRIVATE 
-    ${MODEL_SOURCE}
-    )
-
-target_include_directories(app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/${TARGET_MODEL})
+# Legacy TFLM model source integration is intentionally disabled.
+# ExecuTorch model data is generated at build time into model_pte.h.

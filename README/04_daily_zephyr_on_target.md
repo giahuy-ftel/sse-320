@@ -7,8 +7,8 @@ This guide is for daily development after Zephyr is already pulled and set up on
 - Work happens inside Docker target container
 - Zephyr workspace path:
   - `sw`
-- MPS4 board qualifiers:
-  - `mps4/corstone315/fvp`
+- Primary MPS4 board qualifier:
+  - `mps4/corstone320/fvp`
 
 ## 1) Start and Enter Container
 
@@ -25,6 +25,16 @@ Inside container:
 
 ```bash
 cd sw
+source .venv/bin/activate
+```
+
+If activation fails or `.venv/bin/python` is broken (for example after switching
+container image / Python version), recreate `.venv`:
+
+```bash
+cd sw
+rm -rf .venv
+python3 -m venv .venv
 source .venv/bin/activate
 ```
 
@@ -50,6 +60,13 @@ west --version
 python --version
 cmake --version
 vela --version
+```
+
+If Zephyr SDK detection fails, set them manually in the current shell:
+
+```bash
+export ZEPHYR_TOOLCHAIN_VARIANT=zephyr
+export ZEPHYR_SDK_INSTALL_DIR=/opt/zephyr-sdk-0.17.0
 ```
 
 ## 3) Sync Zephyr Repositories (Daily Pull)
@@ -107,6 +124,13 @@ Build with explicit build dir:
 ```bash
 west build -d build/<name> -b mps4/corstone320/fvp <app_path>
 ```
+
+Important:
+
+- For Zephyr firmware builds, you do **not** need to run
+  `modules/lib/executorch/install_executorch.sh`.
+- That script is for Python package installation and can fail independently of
+  Zephyr C/C++ builds.
 
 ## 5) Full Ethos-U (Vela) Build for Person Detection
 
@@ -198,7 +222,7 @@ python3 sw/IPC-SSE-320/projects/ipc/sources/vsi-interface/video/python/video_wri
 By default, the script reads from the bundled `test.mp4`. You can also use a webcam or another file:
 
 ```bash
-python3 sw/IPC-SSE-320/projects/ipc/sources/vsi-interface/video/python/video_writer.py --capture-gray244 --single-frame --source 0
+python3 sw/IPC-SSE-320/projects/ipc/sources/vsi-interface/video/python/camera_writer.py --camera-index 0 --raw-format bgr565 --frame-width 224 --frame-height 224
 python3 sw/IPC-SSE-320/projects/ipc/sources/vsi-interface/video/python/video_writer.py --capture-gray244 --single-frame --source /path/to/input.mp4
 ```
 
@@ -289,3 +313,23 @@ Stop container from host (optional):
 - Zephyr SDK and Vela are baked into the Docker image. If Docker files change, recreate the container with `./scripts/host-docker-dev.sh rebuild`.
 - Zephyr files are in a bind-mounted project folder, so changes persist on host.
 - MPS4 qualifiers must include `/fvp` variant.
+
+## 11) Quick Recovery (Common Build Breakages)
+
+If you see errors like:
+
+- `Could NOT find Python3 ... Cannot run .../.venv/bin/python`
+- `Could not find package configuration file provided by "Zephyr-sdk"`
+- `.../.venv/lib/python3.12/.../cmake: No such file or directory`
+
+run:
+
+```bash
+cd sw
+rm -rf .venv build
+python3 -m venv .venv
+source .venv/bin/activate
+export ZEPHYR_TOOLCHAIN_VARIANT=zephyr
+export ZEPHYR_SDK_INSTALL_DIR=/opt/zephyr-sdk-0.17.0
+west build -b mps4/corstone320/fvp IPC-SSE-320/projects/ipc -d build
+```

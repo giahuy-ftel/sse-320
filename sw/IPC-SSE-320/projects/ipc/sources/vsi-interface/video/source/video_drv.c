@@ -113,9 +113,6 @@
                                         Reg_IRQ_Status_OVERFLOW_Msk  | \
                                         Reg_IRQ_Status_UNDERFLOW_Msk | \
                                         Reg_IRQ_Status_EOS_Msk
-// #define Reg_IRQ_Status_Msk              Reg_IRQ_Status_OVERFLOW_Msk  | \
-//                                         Reg_IRQ_Status_UNDERFLOW_Msk | \
-//                                         Reg_IRQ_Status_EOS_Msk
 
 // Video peripheral access structure
 static ARM_VSI_Type * const pVideo[4] = { VideoI0, VideoO0, VideoI1, VideoO1 };

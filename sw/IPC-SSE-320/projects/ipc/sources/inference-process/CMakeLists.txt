@@ -17,11 +17,54 @@
 
 target_include_directories(app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
-target_sources(app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/inference_process.cpp)
-target_sources(app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/ethosu_pmu_monitor.cpp)
+
+target_sources(app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/arm_memory_allocator.cpp)
+target_sources(app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/arm_perf_monitor.cpp)
+target_sources(app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/arm_executor_runner.cpp)
+
+if(NOT DEFINED EXECUTORCH_DIR)
+    if(DEFINED ZEPHYR_EXECUTORCH_MODULE_DIR)
+        set(EXECUTORCH_DIR ${ZEPHYR_EXECUTORCH_MODULE_DIR})
+    else()
+        message(FATAL_ERROR "ExecuTorch module not found for inference-process.")
+    endif()
+endif()
+
+include(${EXECUTORCH_DIR}/tools/cmake/Utils.cmake)
+
+target_link_libraries(app PRIVATE libexecutorch)
+
+if(TARGET executorch_delegate_ethos_u)
+    executorch_target_link_options_shared_lib(executorch_delegate_ethos_u)
+    target_link_libraries(app PRIVATE executorch_delegate_ethos_u)
+    message(STATUS "Linking ExecuTorch Ethos-U delegate")
+endif()
+if(TARGET portable_kernels)
+    executorch_target_link_options_shared_lib(portable_kernels)
+    target_link_libraries(app PRIVATE portable_kernels)
+endif()
+if(TARGET portable_ops_lib)
+    target_link_libraries(app PRIVATE portable_ops_lib)
+endif()
+if(TARGET quantized_kernels)
+    executorch_target_link_options_shared_lib(quantized_kernels)
+    target_link_libraries(app PRIVATE quantized_kernels)
+endif()
+if(TARGET cortex_m_kernels)
+    executorch_target_link_options_shared_lib(cortex_m_kernels)
+    target_link_libraries(app PRIVATE cortex_m_kernels)
+endif()
+if(TARGET cortex_m_ops_lib)
+    executorch_target_link_options_shared_lib(cortex_m_ops_lib)
+    target_link_libraries(app PRIVATE cortex_m_ops_lib)
+endif()
+if(TARGET ethosu_core_driver)
+    target_link_libraries(app PRIVATE ethosu_core_driver)
+endif()
 
 # PMU event selection for Ethos-U monitor callbacks.
 if(CONFIG_ETHOS_U85_128 OR CONFIG_ETHOS_U85_256 OR CONFIG_ETHOS_U85_512 OR CONFIG_ETHOS_U85_1024 OR CONFIG_ETHOS_U85_2048)
+    target_compile_definitions(app PRIVATE ETHOSU ETHOSU85)
     set(ETHOSU_PMU_EVENT_0 ETHOSU_PMU_SRAM_RD_DATA_BEAT_RECEIVED  CACHE STRING "PMU Event #0")
     set(ETHOSU_PMU_EVENT_1 ETHOSU_PMU_SRAM_WR_DATA_BEAT_WRITTEN   CACHE STRING "PMU Event #1")
     set(ETHOSU_PMU_EVENT_2 ETHOSU_PMU_EXT_RD_DATA_BEAT_RECEIVED   CACHE STRING "PMU Event #2")
@@ -52,5 +95,3 @@ else()
         ETHOSU_PMU_EVENT_3=${ETHOSU_PMU_EVENT_3}
     )
 endif()
-
-target_compile_definitions(app PRIVATE CONFIG_TAINT_BLOBS_TFLM_ETHOSU=1)
