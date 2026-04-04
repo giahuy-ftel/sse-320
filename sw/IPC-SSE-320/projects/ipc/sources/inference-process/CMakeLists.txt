@@ -19,7 +19,7 @@ target_include_directories(app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 
 target_sources(app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/arm_memory_allocator.cpp)
-target_sources(app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/arm_perf_monitor.cpp)
+target_sources(app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/ethosu_monitor.cpp)
 target_sources(app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/arm_executor_runner.cpp)
 
 if(NOT DEFINED EXECUTORCH_DIR)
@@ -60,6 +60,12 @@ if(TARGET cortex_m_ops_lib)
 endif()
 if(TARGET ethosu_core_driver)
     target_link_libraries(app PRIVATE ethosu_core_driver)
+endif()
+
+# Always enable Ethos-U compile path for inference monitor/runner sources.
+target_compile_definitions(app PRIVATE ETHOSU)
+if(DEFINED NPU_CLK_HZ)
+    target_compile_definitions(app PRIVATE NPU_CLK_HZ=${NPU_CLK_HZ})
 endif()
 
 # PMU event selection for Ethos-U monitor callbacks.

@@ -1,13 +1,4 @@
-add_subdirectory(driver/mali-c55)
-add_subdirectory(inference-process)
-
 set(TARGET_SUBSYSTEM sse-320)
-
-add_subdirectory(application)
-
-add_subdirectory(events)
-
-add_subdirectory(vsi-interface)
 
 
 # Although the device is capable of better resolutions,
@@ -33,3 +24,12 @@ add_compile_definitions(NPU_CLK_HZ=${NPU_CLK_HZ})
 
 add_subdirectory(platform/mps4)
 add_subdirectory(module)
+
+add_subdirectory(application)
+
+add_subdirectory(events)
+
+add_subdirectory(vsi-interface)
+
+add_subdirectory(driver/mali-c55)
+add_subdirectory(inference-process)

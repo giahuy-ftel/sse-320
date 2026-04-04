@@ -2,7 +2,7 @@
 #include "app.h"
 
 #include "arm_memory_allocator.h"
-#include "arm_perf_monitor.h"
+#include "ethosu_monitor.hpp"
 #include "model_pte.h"
 #include "platform_drivers.h"
 
