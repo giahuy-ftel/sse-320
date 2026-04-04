@@ -217,13 +217,11 @@ using torch::executor::etdump_result;
  * availible memory.
  */
 #if !defined(ET_ARM_BAREMETAL_METHOD_ALLOCATOR_POOL_SIZE)
-#define ET_ARM_BAREMETAL_METHOD_ALLOCATOR_POOL_SIZE (1 * 1024 * 1024)
+#define ET_ARM_BAREMETAL_METHOD_ALLOCATOR_POOL_SIZE (1003520)
 #endif
 const size_t method_allocation_pool_size =
     ET_ARM_BAREMETAL_METHOD_ALLOCATOR_POOL_SIZE;
-unsigned char __attribute__((
-    section("input_data_sec"),
-    aligned(16))) method_allocation_pool[method_allocation_pool_size];
+static unsigned char alignas(16) method_allocation_pool[method_allocation_pool_size];
 
 #if defined(ET_BUNDLE_IO)
 
@@ -249,9 +247,6 @@ const int num_inferences = ET_NUM_INFERENCES;
 const int num_inferences = 1;
 #endif
 
-#if !defined(ET_ARM_BAREMETAL_SCRATCH_TEMP_ALLOCATOR_POOL_SIZE)
-#define ET_ARM_BAREMETAL_SCRATCH_TEMP_ALLOCATOR_POOL_SIZE 1U * 1024U * 1024U
-#endif
 
 /**
  * The temp_allocation_pool is used for allocating temporary data during kernel
@@ -269,20 +264,23 @@ const int num_inferences = 1;
  * ET_ARM_BAREMETAL_SCRATCH_TEMP_ALLOCATOR_POOL_SIZE and
  * ET_ARM_BAREMETAL_FAST_SCRATCH_TEMP_ALLOCATOR_POOL_SIZE
  */
+#if !defined(ET_ARM_BAREMETAL_SCRATCH_TEMP_ALLOCATOR_POOL_SIZE)
+#define ET_ARM_BAREMETAL_SCRATCH_TEMP_ALLOCATOR_POOL_SIZE 1003527U
+#endif
 const size_t temp_allocation_pool_size =
     ET_ARM_BAREMETAL_SCRATCH_TEMP_ALLOCATOR_POOL_SIZE;
-unsigned char __attribute__((
-    section(".bss.tensor_arena"),
-    aligned(16))) temp_allocation_pool[temp_allocation_pool_size];
-#if defined(ET_ARM_BAREMETAL_FAST_SCRATCH_TEMP_ALLOCATOR_POOL_SIZE)
-extern "C" {
-size_t ethosu_fast_scratch_size =
-    ET_ARM_BAREMETAL_FAST_SCRATCH_TEMP_ALLOCATOR_POOL_SIZE;
-unsigned char __attribute__((section(".bss.ethosu_scratch"), aligned(16)))
-dedicated_sram[ET_ARM_BAREMETAL_FAST_SCRATCH_TEMP_ALLOCATOR_POOL_SIZE];
-unsigned char* ethosu_fast_scratch = dedicated_sram;
-}
-#endif
+static unsigned char alignas(16) temp_allocation_pool[temp_allocation_pool_size];
+
+/* Only use for Cortex A + DDR */
+// #if defined(ET_ARM_BAREMETAL_FAST_SCRATCH_TEMP_ALLOCATOR_POOL_SIZE)
+// extern "C" {
+// size_t ethosu_fast_scratch_size =
+//     ET_ARM_BAREMETAL_FAST_SCRATCH_TEMP_ALLOCATOR_POOL_SIZE;
+// unsigned char __attribute__((section(".bss.ethosu_scratch"), aligned(16)))
+// dedicated_sram[ET_ARM_BAREMETAL_FAST_SCRATCH_TEMP_ALLOCATOR_POOL_SIZE];
+// unsigned char* ethosu_fast_scratch = dedicated_sram;
+// }
+// #endif
 
 namespace {
 bool g_cpu_pmu_enabled = false;

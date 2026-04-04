@@ -104,8 +104,8 @@ RUN_ARGS=(
   -C mps4_board.uart1.unbuffered_output=1
   -C mps4_board.uart2.out_file=-
   -C mps4_board.uart2.unbuffered_output=1
-  -C core_clk.mul=540000000
-  -C mps4_board.subsystem.ethosu.extra_args="--fast"
+  # -C core_clk.mul=540000000
+  # -C mps4_board.subsystem.ethosu.extra_args="--fast"
   -C mps4_board.v_path="${ROOT_DIR}/sw/IPC-SSE-320/projects/ipc/sources/vsi-interface/video/python"
 )
 
