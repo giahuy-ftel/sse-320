@@ -10,6 +10,7 @@
 #include <zephyr/zbus/zbus.h>
 #include <zephyr/logging/log.h>
 #include <zephyr/sys/printk.h>
+#include <zephyr/sys/atomic.h>
 
 // #include "system_event.h"
 
@@ -20,12 +21,14 @@
  */
 LOG_MODULE_REGISTER(task_video);
 
+ZBUS_SUBSCRIBER_DEFINE(task_video_sub, 4);
+
 // This channel will push a signel
 ZBUS_CHAN_DEFINE(video_chan,
                  sys_msg_type_t,
                  NULL,                          // validator
                  NULL,                          // user_data
-                 ZBUS_OBSERVERS(task_ai_sub),
+                 ZBUS_OBSERVERS(task_ai_sub, task_video_sub),
                  ZBUS_MSG_INIT()
                 );
 
@@ -46,6 +49,7 @@ K_THREAD_DEFINE(task_video_tid,            /* thread name/id */
 
 static void handle_video_events(uint32_t event);
 static void on_video_cb(uint32_t channel, uint32_t event);
+static atomic_t g_waiting_ai_done = ATOMIC_INIT(0);
 
 
 /**
@@ -56,6 +60,10 @@ static void on_video_cb(uint32_t channel, uint32_t event);
 
 static void handle_video_events(uint32_t event)
 {
+    if (atomic_get(&g_waiting_ai_done) != 0) {
+        return;
+    }
+
     sys_msg_type_t msg_type;
 
     if ((event & VIDEO_DRV_EVENT_OVERFLOW) != 0U) {
@@ -71,7 +79,13 @@ static void handle_video_events(uint32_t event)
     if ((event & VIDEO_DRV_EVENT_FRAME) != 0U) {
         msg_type = SYS_MSG_VIDEO_FRAME;
         zbus_chan_pub(&video_chan, &msg_type, K_FOREVER);
-        // task_ai_trigger_inference();
+        atomic_set(&g_waiting_ai_done, 1);
+
+        if (VideoDrv_StreamStop(VIDEO_DRV_IN0) != VIDEO_DRV_OK) {
+            LOG_WRN("Video stream stop failed after first frame");
+        } else {
+            LOG_INF("Published frame to AI task, waiting AI result");
+        }
     }
 }
 
@@ -85,8 +99,22 @@ static void task_video_entry(void *arg1, void *arg2, void *arg3)
 
     hal_display_init(on_video_cb);
 
+    const struct zbus_channel *chan;
     while (1) {
-        k_sleep(K_FOREVER);
+        if (!zbus_sub_wait(&task_video_sub, &chan, K_FOREVER)) {
+            if (chan == &video_chan) {
+                sys_msg_type_t msg;
+                zbus_chan_read(&video_chan, &msg, K_NO_WAIT);
+                if (msg == SYS_MSG_AI_RESULT && atomic_get(&g_waiting_ai_done) != 0) {
+                    atomic_set(&g_waiting_ai_done, 0);
+                    if (VideoDrv_StreamStart(VIDEO_DRV_IN0, VIDEO_DRV_MODE_CONTINUOS) != VIDEO_DRV_OK) {
+                        LOG_WRN("Video stream restart failed after AI result");
+                    } else {
+                        LOG_INF("AI result received, resume video stream");
+                    }
+                }
+            }
+        }
     }
 }
 

@@ -6,13 +6,15 @@ SECTION_DATA_PROLOGUE(_EXECUTORCH_DDR4_MODEL_SECTION,,SUBALIGN(16))
 {
 	. = ALIGN(16);
 	/* Generated model section name from ET_PTE_SECTION default */
-	KEEP(*(network_model_sec))
+	*(network_model_sec)
 	. = ALIGN(16);
 	*(input_data_sec)
 	. = ALIGN(16);
-	*(expected_output_data_sec)
+	*(tensor_arena)
 	. = ALIGN(16);
-	*(output_data_sec)
+	*(ethosu_scratch)
+	. = ALIGN(64);
+	*(display_frame)
 } GROUP_LINK_IN(DDR4)
 
 GROUP_END(DDR4)

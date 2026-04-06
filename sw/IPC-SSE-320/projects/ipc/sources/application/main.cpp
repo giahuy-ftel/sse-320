@@ -1,14 +1,17 @@
 #include <zephyr/kernel.h>
+#include <zephyr/logging/log.h>
 #include <zephyr/sys/printk.h>
 
 #include "platform_drivers.h"
 
+LOG_MODULE_REGISTER(main);
+
 int main(void)
 {
-    printk("Main program entry!\n");
+    LOG_INF("Main program entry!\n");
 
     if (platform_init() != 0) {
-        printk("platform_init failed\n");
+        LOG_ERR("Platform_init failed\n");
         return -1;
     }
 

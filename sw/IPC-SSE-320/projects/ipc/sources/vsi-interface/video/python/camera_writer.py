@@ -33,6 +33,11 @@ def parse_args():
         help=f"Camera index to open. Default: {DEFAULT_CAMERA_INDEX}",
     )
     parser.add_argument(
+        "--video",
+        default=os.environ.get("VSI_VIDEO_INPUT", ""),
+        help="Optional video file path. If set, use this file as input frame source.",
+    )
+    parser.add_argument(
         "--fps",
         type=float,
         default=DEFAULT_FPS,
@@ -148,14 +153,26 @@ def main():
         args.raw_output = DEFAULT_RAW_OUTPUT
 
     input_image = None
+    input_video = None
     if args.image:
         if not os.path.isfile(args.image):
             raise FileNotFoundError(f"Image file not found: {args.image}")
         input_image = cv2.imread(args.image, cv2.IMREAD_COLOR)
         if input_image is None:
             raise ValueError(f"Failed to read image: {args.image}")
+    if args.video:
+        if not os.path.isfile(args.video):
+            raise FileNotFoundError(f"Video file not found: {args.video}")
+        input_video = args.video
+    if input_image is not None and input_video is not None:
+        raise ValueError("Please use only one source: --image or --video.")
 
-    cap = None if input_image is not None else open_camera(args.camera_index)
+    if input_image is not None:
+        cap = None
+    elif input_video is not None:
+        cap = cv2.VideoCapture(input_video)
+    else:
+        cap = open_camera(args.camera_index)
     use_synthetic = (input_image is None) and ((cap is None) or (not cap.isOpened()))
     write_raw = args.output_mode in ("raw", "both")
     write_mp4 = args.output_mode in ("mp4", "both")
@@ -168,6 +185,8 @@ def main():
 
     if input_image is not None:
         print(f"Using image input: {args.image}")
+    elif input_video is not None and not use_synthetic:
+        print(f"Using video input: {args.video}")
     elif use_synthetic:
         print(f"No camera available at index {args.camera_index}. Using synthetic frames.")
     else:
@@ -211,7 +230,10 @@ def main():
         else:
             ret, frame = cap.read()
             if not ret:
-                print("Camera capture failed.")
+                if input_video is not None:
+                    print("Video stream ended.")
+                else:
+                    print("Camera capture failed.")
                 break
 
         frame = cv2.resize(frame, (frame_width, frame_height))

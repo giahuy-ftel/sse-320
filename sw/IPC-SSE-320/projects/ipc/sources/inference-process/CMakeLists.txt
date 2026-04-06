@@ -19,8 +19,8 @@ target_include_directories(app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 
 target_sources(app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/arm_memory_allocator.cpp)
-target_sources(app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/ethosu_monitor.cpp)
-target_sources(app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/arm_executor_runner.cpp)
+target_sources(app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/arm_perf_monitor.cpp)
+# target_sources(app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/arm_executor_runner.cpp)
 
 if(NOT DEFINED EXECUTORCH_DIR)
     if(DEFINED ZEPHYR_EXECUTORCH_MODULE_DIR)

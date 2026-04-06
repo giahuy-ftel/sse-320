@@ -6,9 +6,6 @@
 
 #include <array>
 #include <cinttypes>
-#if __has_include(<zephyr/kernel.h>)
-#include <zephyr/kernel.h>
-#endif
 
 #include "arm_perf_monitor.h"
 
@@ -17,9 +14,10 @@
 #include <ethosu_driver.h>
 #include <executorch/runtime/platform/log.h>
 #include <pmu_ethosu.h>
+#include <zephyr/kernel.h>
 #if __has_include(<m-profile/armv8m_pmu.h>)
 #include <m-profile/armv8m_pmu.h>
-#else
+#elif __has_include(<pmu_armv8.h>)
 #include <pmu_armv8.h>
 #endif
 
@@ -28,7 +26,7 @@ namespace {
 #if defined(ETHOSU55) || defined(ETHOSU65)
 const uint32_t ethosu_pmuCountersUsed = 4;
 #elif defined(ETHOSU85)
-const uint32_t ethosu_pmuCountersUsed = 7;
+const uint32_t ethosu_pmuCountersUsed = 5;
 #else
 #error No NPU target defined
 #endif
@@ -47,10 +45,10 @@ std::array<uint64_t, ethosu_pmuCountersUsed> ethosu_pmuEventCounts = {0};
 static_assert(ETHOSU_PMU_NCOUNTERS >= ethosu_pmuCountersUsed);
 
 double cycles_to_ms(uint64_t cycles, uint64_t hz) {
-  if (hz == 0U) {
+  if (hz == 0) {
     return 0.0;
   }
-  return (1000.0 * static_cast<double>(cycles)) / static_cast<double>(hz);
+  return (double)cycles * 1000.0 / (double)hz;
 }
 
 } // namespace
@@ -81,14 +79,11 @@ void ethosu_inference_begin(struct ethosu_driver* drv, void*) {
   ETHOSU_PMU_Set_EVTYPER(drv, 2, ETHOSU_PMU_EXT_RD_DATA_BEAT_RECEIVED);
   ETHOSU_PMU_Set_EVTYPER(drv, 3, ETHOSU_PMU_EXT_WR_DATA_BEAT_WRITTEN);
   ETHOSU_PMU_Set_EVTYPER(drv, 4, ETHOSU_PMU_NPU_IDLE);
-  ETHOSU_PMU_Set_EVTYPER(drv, 5, ETHOSU_PMU_MAC_ACTIVE);
-  ETHOSU_PMU_Set_EVTYPER(drv, 6, ETHOSU_PMU_WD_ACTIVE);
-  // Enable the 7 counters
+  // Enable the 5 counters
   ETHOSU_PMU_CNTR_Enable(
       drv,
       ETHOSU_PMU_CNT1_Msk | ETHOSU_PMU_CNT2_Msk | ETHOSU_PMU_CNT3_Msk |
-          ETHOSU_PMU_CNT4_Msk | ETHOSU_PMU_CNT5_Msk | ETHOSU_PMU_CNT6_Msk |
-          ETHOSU_PMU_CNT7_Msk);
+          ETHOSU_PMU_CNT4_Msk | ETHOSU_PMU_CNT5_Msk);
 #else
 #error No NPU target defined
 #endif
@@ -150,7 +145,17 @@ void StopMeasurements(int num_inferences) {
       PMU_CNTENCLR_CCNTR_ENABLE_Msk | PMU_CNTENCLR_CNT0_ENABLE_Msk |
       PMU_CNTENCLR_CNT1_ENABLE_Msk);
   uint32_t cycle_count = ARM_PMU_Get_CCNTR() - ethosu_ArmCycleCountStart;
-  (void)cycle_count;
+  const uint64_t cpu_hz = (uint64_t)sys_clock_hw_cycles_per_sec();
+#if defined(NPU_CLK_HZ)
+  const uint64_t npu_hz = (uint64_t)(NPU_CLK_HZ);
+#else
+  const uint64_t npu_hz = 0;
+#endif
+  const double inference_cpu_ms_total = cycles_to_ms(cycle_count, cpu_hz);
+  const double cpu_wait_for_npu_ms_total =
+      cycles_to_ms(ethosu_ArmWhenNPURunCycleCount, cpu_hz);
+  const double npu_active_ms_total = cycles_to_ms(ethosu_pmuCycleCount, npu_hz);
+  const double num_inf = (num_inferences > 0) ? (double)num_inferences : 1.0;
 
   // Number of comand streams handled by the NPU
   ET_LOG(Info, "NPU Inferences : %d", num_inferences);
@@ -158,70 +163,82 @@ void StopMeasurements(int num_inferences) {
       Info,
       "NPU delegations: %d (%.2f per inference)",
       ethosu_delegation_count,
-      (double)ethosu_delegation_count / num_inferences);
-  ET_LOG(Info, "CPU-cycle performance lines hidden; using Ethos-U PMU metrics.");
+      (double)ethosu_delegation_count / num_inf);
+  ET_LOG(Info, "Profiler report, CPU cycles per operator:");
+  // This is number of CPU cycles for the ethos-u operator from start to finish
+  // in the framework If there is more then one commandstream the time is added
+  // together
+  ET_LOG(
+      Info,
+      "ethos-u : cycle_cnt : %d cycles (%.2f per inference)",
+      ethosu_ArmBackendExecuteCycleCount,
+      (double)ethosu_ArmBackendExecuteCycleCount / num_inf);
+  // We could print a list of the cycles used by the other delegates here in the
+  // future but now we only print ethos-u: this means that "Operator(s) total:
+  // ..." will be the same number as ethos-u : cycle_cnt and not the sum of all
+  ET_LOG(
+      Info,
+      "Operator(s) total: %d CPU cycles (%.2f per inference)",
+      ethosu_ArmBackendExecuteCycleCount,
+      (double)ethosu_ArmBackendExecuteCycleCount / num_inf);
+  // Total CPU cycles used in the executorch method->execute()
+  // Other delegates and no delegates are counted in this
+  ET_LOG(
+      Info,
+      "Inference runtime: %d CPU cycles total (%.2f per inference)",
+      cycle_count,
+      (double)cycle_count / num_inf);
+  ET_LOG(Info, "Clock setup: CPU=%" PRIu64 " Hz, NPU=%" PRIu64 " Hz", cpu_hz, npu_hz);
+  ET_LOG(
+      Info,
+      "Inference runtime: %.3f ms total (%.3f ms per inference)",
+      inference_cpu_ms_total,
+      inference_cpu_ms_total / num_inf);
+  ET_LOG(
+      Info,
+      "CPU wait-for-NPU time: %.3f ms total (%.3f ms per inference)",
+      cpu_wait_for_npu_ms_total,
+      cpu_wait_for_npu_ms_total / num_inf);
+  ET_LOG(
+      Info,
+      "NPU active time (from NPU PMU cycles): %.3f ms total (%.3f ms per inference)",
+      npu_active_ms_total,
+      npu_active_ms_total / num_inf);
 
   ET_LOG(
       Info,
-      "NOTE: Reporting PMU-based NPU utilization metrics (CPU ratio lines removed).");
+      "NOTE: CPU/NPU times use their own clocks; ratios below use CPU wait cycles.");
+
+  // Avoid division with zero if ARM_PMU_Get_CCNTR() is not enabled properly.
+  if (cycle_count == 0) {
+    ET_LOG(Info, "Inference CPU ratio: ?.?? %%");
+    ET_LOG(Info, "Inference NPU ratio: ?.?? %%");
+  } else {
+    ET_LOG(
+        Info,
+        "Inference CPU ratio: %.2f %%",
+        100.0 * (cycle_count - ethosu_ArmWhenNPURunCycleCount) / cycle_count);
+    ET_LOG(
+        Info,
+        "Inference NPU ratio: %.2f %%",
+        100.0 * ethosu_ArmWhenNPURunCycleCount / cycle_count);
+  }
+
+  // CPU cycles used by NPU, e.g. number of CPU cycles used between
+  // ethosu_inference_begin() and ethosu_inference_end()
+  // If there is more then one commandstream the time is added together
+  ET_LOG(
+      Info,
+      "cpu_wait_for_npu_cntr : %" PRIu64 " CPU cycles (%.2f per inference)",
+      ethosu_ArmWhenNPURunCycleCount,
+      (double)ethosu_ArmWhenNPURunCycleCount / num_inf);
 
   ET_LOG(Info, "Ethos-U PMU report:");
   ET_LOG(
       Info,
       "ethosu_pmu_cycle_cntr : % " PRIu64 " (%.2f per inference)",
       ethosu_pmuCycleCount,
-      (double)ethosu_pmuCycleCount / num_inferences);
-
-  if (ethosu_pmuCycleCount > 0U) {
-#if defined(ETHOSU55) || defined(ETHOSU65)
-    const uint64_t npu_idle_cycles = ethosu_pmuEventCounts[3];
-    ET_LOG(
-        Info,
-        "NPU PMU busy ratio: %.2f %% (idle %.2f %%)",
-        100.0 * (double)(ethosu_pmuCycleCount - npu_idle_cycles) /
-            (double)ethosu_pmuCycleCount,
-        100.0 * (double)npu_idle_cycles / (double)ethosu_pmuCycleCount);
-#elif defined(ETHOSU85)
-    const uint64_t npu_idle_cycles = ethosu_pmuEventCounts[4];
-    const uint64_t mac_active_cycles = ethosu_pmuEventCounts[5];
-    const uint64_t wd_active_cycles = ethosu_pmuEventCounts[6];
-    ET_LOG(
-        Info,
-        "NPU PMU busy ratio: %.2f %% (idle %.2f %%)",
-        100.0 * (double)(ethosu_pmuCycleCount - npu_idle_cycles) /
-            (double)ethosu_pmuCycleCount,
-        100.0 * (double)npu_idle_cycles / (double)ethosu_pmuCycleCount);
-    ET_LOG(
-        Info,
-        "NPU PMU MAC active ratio: %.2f %%, WD active ratio: %.2f %%",
-        100.0 * (double)mac_active_cycles / (double)ethosu_pmuCycleCount,
-        100.0 * (double)wd_active_cycles / (double)ethosu_pmuCycleCount);
-#endif
-  } else {
-    ET_LOG(Info, "NPU PMU busy ratio: ?.?? %% (no PMU cycle data)");
-  }
-#if defined(NPU_CLK_HZ)
-  const uint64_t npu_hz = static_cast<uint64_t>(NPU_CLK_HZ);
-  ET_LOG(
-      Info,
-      "Estimated NPU active time (PMU): %.3f ms total, %.3f ms/inference (NPU @ %" PRIu64 " Hz)",
-      cycles_to_ms(ethosu_pmuCycleCount, npu_hz),
-      cycles_to_ms(ethosu_pmuCycleCount, npu_hz) / num_inferences,
-      npu_hz);
-#elif defined(CONFIG_SYS_CLOCK_HW_CYCLES_PER_SEC)
-  const uint64_t fallback_hz =
-      static_cast<uint64_t>(sys_clock_hw_cycles_per_sec());
-  ET_LOG(
-      Info,
-      "Estimated NPU active time (PMU, approx): %.3f ms total, %.3f ms/inference (using CPU clk %" PRIu64 " Hz as fallback; set NPU_CLK_HZ for accurate time)",
-      cycles_to_ms(ethosu_pmuCycleCount, fallback_hz),
-      cycles_to_ms(ethosu_pmuCycleCount, fallback_hz) / num_inferences,
-      fallback_hz);
-#else
-  ET_LOG(
-      Info,
-      "Estimated NPU active time (PMU): unavailable (define NPU_CLK_HZ for time conversion)");
-#endif
+      (double)ethosu_pmuCycleCount / num_inf);
 
   for (size_t i = 0; i < ethosu_pmuCountersUsed; i++) {
     ET_LOG(
@@ -229,7 +246,7 @@ void StopMeasurements(int num_inferences) {
         "ethosu_pmu_cntr%zd : %" PRIu64 " (%.2f per inference)",
         i,
         ethosu_pmuEventCounts[i],
-        (double)ethosu_pmuEventCounts[i] / num_inferences);
+        (double)ethosu_pmuEventCounts[i] / num_inf);
   }
 #if defined(ETHOSU55) || defined(ETHOSU65)
   ET_LOG(
@@ -238,7 +255,7 @@ void StopMeasurements(int num_inferences) {
 #elif defined(ETHOSU85)
   ET_LOG(
       Info,
-      "Ethos-U PMU Events:[ETHOSU_PMU_SRAM_RD_DATA_BEAT_RECEIVED, ETHOSU_PMU_SRAM_WR_DATA_BEAT_WRITTEN, ETHOSU_PMU_EXT_RD_DATA_BEAT_RECEIVED, ETHOSU_PMU_EXT_WR_DATA_BEAT_WRITTEN, ETHOSU_PMU_NPU_IDLE, ETHOSU_PMU_MAC_ACTIVE, ETHOSU_PMU_WD_ACTIVE]");
+      "Ethos-U PMU Events:[ETHOSU_PMU_SRAM_RD_DATA_BEAT_RECEIVED, ETHOSU_PMU_SRAM_WR_DATA_BEAT_WRITTEN, ETHOSU_PMU_EXT_RD_DATA_BEAT_RECEIVED, ETHOSU_PMU_EXT_WR_DATA_BEAT_WRITTEN, ETHOSU_PMU_NPU_IDLE]");
 #else
 #error No NPU target defined
 #endif

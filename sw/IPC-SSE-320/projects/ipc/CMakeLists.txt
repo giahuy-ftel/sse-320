@@ -13,16 +13,25 @@ set(DTC_OVERLAY_FILE
     ${CMAKE_CURRENT_SOURCE_DIR}/boards/overlays/mps4_corstone320_sram_16mb.overlay)
 
 find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
+
 project(ipc)
 
-# zephyr_linker_sources_ifdef(CONFIG_SOC_SERIES_MPS4 SECTIONS linker.ld)
+zephyr_linker_sources_ifdef(CONFIG_SOC_SERIES_MPS4 SECTIONS linker.ld)
 
 add_subdirectory(sources)
+
+
+option(ET_LOG_DUMP_OUTPUT_ENABLE "Enable output dump logs" OFF)
+
+if(ET_LOG_DUMP_OUTPUT_ENABLE)
+  add_compile_definitions(ET_LOG_DUMP_OUTPUT)
+endif()
+
 
 # ExecuTorch: optional model embedding flow aligned with:
 # modules/lib/executorch/zephyr/samples/hello-executorch/CMakeLists.txt
 set(ET_PTE_FILE_PATH
-    "./sources/models/yolo26/yolo26_ethosu_u85_2048.pte"
+    "./sources/models/mobilenet/mv2_arm_delegate_ethos-u85-2048.pte"
     CACHE FILEPATH "Path to ExecuTorch .pte/.bpte model to embed as model_pte.h"
 )
 set(ET_PTE_SECTION

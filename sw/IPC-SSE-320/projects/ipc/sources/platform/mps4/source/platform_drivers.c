@@ -61,8 +61,8 @@ static int platform_hdlcd_init(void);
 static const char* s_platform_name = DESIGN_NAME;
 
 #define DISPLAY_FRAME_SIZE (HDLCD_RES_HEIGHT * HDLCD_RES_WIDTH * HDLCD_BYTES_PER_PIXEL)
-static uint8_t s_display_frame[DISPLAY_FRAME_SIZE] __attribute__((aligned(64))); // Put into normal SRAM
-    // __attribute__((section("video_frame_ddr"), aligned(64)));
+static uint8_t s_display_frame[DISPLAY_FRAME_SIZE]
+    __attribute__((section("display_frame"), aligned(64)));
 
 static int platform_set_hdlcd_framebuffer_base(uintptr_t addr);
 
