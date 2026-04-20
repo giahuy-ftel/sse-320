@@ -60,11 +60,11 @@ set(ET_PTE_SECTION
 
 # YOLO postprocess tuning defaults (can still be overridden via `west build -- -D...`).
 set(ET_YOLO_SCORE_THRESHOLD
-    "0.20"
+    "0.10"
     CACHE STRING "YOLO confidence threshold used in postprocess"
 )
 set(ET_YOLO_NMS_IOU_THRESHOLD
-    "0.30"
+    "0.70"
     CACHE STRING "YOLO NMS IoU threshold used in postprocess"
 )
 set(ET_INPUT_FLOAT_NORMALIZE_01

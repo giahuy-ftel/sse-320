@@ -5,3 +5,31 @@ sw/**
 !sw/IPC-SSE-320/**
 vp/**
 !vp/FVP_Corstone_SSE-320_11.27_25_Linux64.tgz
+
+# AI workspace: keep scripts/docs/config, ignore local toolchains/artifacts.
+ai/*
+!ai/.gitignore
+!ai/.codex
+!ai/README/
+!ai/README/**
+!ai/scripts/
+!ai/scripts/**
+!ai/models/
+!ai/models/yolo26/
+!ai/models/yolo26/.gitkeep
+
+# Local clones/environments/caches
+ai/executorch/
+ai/.venv/
+ai/.vela-venv/
+ai/**/__pycache__/
+ai/**/*.pyc
+
+# Generated model artifacts/checkpoints
+ai/**/*.pt
+ai/**/*.pth
+ai/**/*.pt2
+ai/**/*.pte
+ai/**/*.bin
+ai/**/*.onnx
+ai/**/*.tflite

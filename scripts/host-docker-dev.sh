@@ -35,6 +35,10 @@ is_dev_running() {
   docker compose -f "${COMPOSE_FILE}" ps --status running --services | grep -qx dev
 }
 
+is_dev_created() {
+  docker compose -f "${COMPOSE_FILE}" ps -a --services | grep -qx dev
+}
+
 ensure_image_exists() {
   if ! docker image inspect sse-320-zephyr:latest >/dev/null 2>&1; then
     docker compose -f "${COMPOSE_FILE}" build
@@ -45,7 +49,11 @@ cmd="${1:-run}"
 
 case "${cmd}" in
   build)
-    docker compose -f "${COMPOSE_FILE}" build
+    if is_dev_running || is_dev_created; then
+      echo "Container 'dev' already exists. Skipping build."
+    else
+      ensure_image_exists
+    fi
     ;;
   rebuild)
     docker compose -f "${COMPOSE_FILE}" up -d --build --force-recreate

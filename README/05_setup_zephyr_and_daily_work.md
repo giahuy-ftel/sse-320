@@ -1,4 +1,4 @@
-# Standalone Zephyr Project (IPC-SSE-320)
+# Setup Zephyr And Daily Work (IPC-SSE-320)
 
 This document describes the standalone west-manifest workflow for:
 
@@ -31,7 +31,6 @@ Inside container:
 
 ```bash
 west --version
-vela --version
 ```
 
 If `west` is missing, you are likely on an older image. Rebuild from host:
@@ -40,7 +39,7 @@ If `west` is missing, you are likely on an older image. Rebuild from host:
 ./scripts/host-docker-dev.sh rebuild
 ```
 
-## 3) Initialize standalone workspace from local manifest
+## 3) First-time setup from local manifest
 
 Inside container:
 
@@ -68,7 +67,7 @@ python -m ensurepip --upgrade
 python -m pip install -r zephyr/scripts/requirements.txt
 ```
 
-Important: verify Python points to your project venv:
+Verify Python points to your project venv:
 
 ```bash
 which python
@@ -80,7 +79,7 @@ Expected path ends with:
 sw/.venv/bin/python
 ```
 
-## 4) Build IPC application
+## 4) Daily build flow
 
 ```bash
 cd sw
@@ -96,7 +95,7 @@ sw/build
 
 ## 5) ExecuTorch setup (first time only)
 
-`west.yml` now includes:
+`west.yml` includes:
 
 - `modules/lib/executorch` (revision `viable/strict`)
 
