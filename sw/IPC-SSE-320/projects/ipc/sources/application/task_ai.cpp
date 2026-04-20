@@ -1,19 +1,17 @@
 #include "task_ai.h"
-#include "app.h"
+#include "task_video.h"
 
 #include "arm_memory_allocator.h"
 #include "arm_perf_monitor.h"
 #include "hal_display.h"
 #include "platform_drivers.h"
 #include "model_pte.h"
-#include "../models/mobilenet/labels.h"
+#include "ai_pipeline.h"
 
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
-#include <zephyr/zbus/zbus.h>
 
 
-#include <errno.h>
 #include <executorch/extension/data_loader/buffer_data_loader.h>
 #include <executorch/extension/runner_util/inputs.h>
 #include <executorch/runtime/core/memory_allocator.h>
@@ -39,15 +37,12 @@
 
 LOG_MODULE_REGISTER(task_ai);
 
-ZBUS_CHAN_DECLARE(video_chan);
-
 #define TASK_AI_STACK_SIZE 4096 * 3U
 #define TASK_AI_PRIORITY 5
 
 static void task_ai_entry(void* arg1, void* arg2, void* arg3);
 static void run_ai(void);
-
-ZBUS_SUBSCRIBER_DEFINE(task_ai_sub, 4);
+K_SEM_DEFINE(g_task_ai_run_sem, 0, 1);
 
 K_THREAD_DEFINE(task_ai_tid,
                 TASK_AI_STACK_SIZE,
@@ -74,17 +69,9 @@ static void task_ai_entry(void* arg1, void* arg2, void* arg3) {
   ARM_PMU_CNTR_Enable(PMU_CNTENSET_CCNTR_ENABLE_Msk);
 #endif
 
-  const struct zbus_channel* chan;
   while (1) {
-    if (!zbus_sub_wait(&task_ai_sub, &chan, K_FOREVER)) {
-      if (chan == &video_chan) {
-        sys_msg_type_t msg;
-        zbus_chan_read(&video_chan, &msg, K_NO_WAIT);
-        if (msg == SYS_MSG_VIDEO_FRAME) {
-          run_ai();
-        }
-      }
-    }
+    (void)k_sem_take(&g_task_ai_run_sem, K_FOREVER);
+    run_ai();
   }
 }
 
@@ -116,22 +103,6 @@ using executorch::etdump::ETDumpGen;
 using executorch::etdump::ETDumpResult;
 using executorch::runtime::EventTracerDebugLogLevel;
 using torch::executor::etdump_result;
-#endif
-
-#if !defined(ET_INPUT_FLOAT_NORMALIZE_01)
-#define ET_INPUT_FLOAT_NORMALIZE_01 1
-#endif
-
-#if !defined(ET_INPUT_FLOAT_IS_NCHW)
-#define ET_INPUT_FLOAT_IS_NCHW 1
-#endif
-
-#if !defined(ET_INPUT_FLOAT_IMAGENET_NORM)
-#define ET_INPUT_FLOAT_IMAGENET_NORM 1
-#endif
-
-#if !defined(ET_CLASS_LABEL_HOLD_MS)
-#define ET_CLASS_LABEL_HOLD_MS 500000
 #endif
 
 /**
@@ -238,11 +209,10 @@ class Box {
 Error prepare_input_tensors(
     Method &method,
     MemoryAllocator &allocator,
-    const std::vector<std::pair<char *, size_t>> &input_buffers)
+    Span<const AIInputBufferView> input_buffers)
 {
   MethodMeta method_meta = method.method_meta();
   size_t num_inputs = method_meta.num_inputs();
-  size_t num_allocated = 0;
 
   EValue *input_evalues =
       static_cast<EValue *>(allocator.allocate(num_inputs * sizeof(EValue *)));
@@ -270,7 +240,9 @@ Error prepare_input_tensors(
     err = Error::Ok;
     if (i < input_buffers.size())
     {
-      auto [buffer, buffer_size] = input_buffers.at(i);
+      const AIInputBufferView& input = input_buffers[i];
+      const char* buffer = input.data;
+      const size_t buffer_size = input.size;
       if (!input_evalues[i].isTensor())
       {
         ET_LOG(
@@ -281,139 +253,24 @@ Error prepare_input_tensors(
         err = Error::InvalidArgument;
       }
       else {
-        // Copy the data from the input buffer to the tensor.
         Tensor &tensor = input_evalues[i].toTensor();
         const size_t tensor_nbytes = tensor_meta->nbytes();
-
-        if (buffer_size == tensor_nbytes) {
-        std::memcpy(tensor.mutable_data_ptr<int8_t>(), buffer, buffer_size);
-        } else if (
-            tensor.scalar_type() == ScalarType::Char &&
-            buffer_size == (tensor_nbytes * 2U)) {
-          // Common camera/display path: BGR565 frame to 8-bit tensor.
-          const uint16_t *src565 = reinterpret_cast<const uint16_t *>(buffer);
-          int8_t *dst = tensor.mutable_data_ptr<int8_t>();
-          for (size_t px = 0; px < tensor_nbytes; ++px) {
-            const uint16_t p = src565[px];
-            const uint8_t r = static_cast<uint8_t>(((p >> 11) & 0x1FU) << 3);
-            const uint8_t g = static_cast<uint8_t>(((p >> 5) & 0x3FU) << 2);
-            const uint8_t b = static_cast<uint8_t>((p & 0x1FU) << 3);
-            const uint8_t gray =
-                static_cast<uint8_t>((30U * r + 59U * g + 11U * b) / 100U);
-            dst[px] = static_cast<int8_t>(gray);
+        if (!ai_usecase_prepare_input_tensor(
+                input,
+                i,
+                tensor,
+                tensor_nbytes)) {
+          if (buffer_size == tensor_nbytes) {
+            std::memcpy(tensor.mutable_data_ptr<int8_t>(), buffer, buffer_size);
+          } else {
+            ET_LOG(
+                Error,
+                "Input[%zu] size mismatch: buffer=%zu tensor=%zu",
+                i,
+                buffer_size,
+                tensor_nbytes);
+            err = Error::InvalidArgument;
           }
-          ET_LOG(
-              Info,
-              "Input[%zu] converted BGR565 frame (%zu) -> gray tensor (%zu)",
-              i,
-              buffer_size,
-              tensor_nbytes);
-        } else if (
-            tensor.scalar_type() == ScalarType::Char &&
-            (buffer_size % 2U) == 0U &&
-            ((buffer_size / 2U) * 3U) == tensor_nbytes) {
-          // Common camera/display path: BGR565 frame to RGB888 tensor.
-          const uint16_t *src565 = reinterpret_cast<const uint16_t *>(buffer);
-          int8_t *dst = tensor.mutable_data_ptr<int8_t>();
-          const size_t px_count = buffer_size / 2U;
-          for (size_t px = 0; px < px_count; ++px) {
-            const uint16_t p = src565[px];
-            const uint8_t r = static_cast<uint8_t>(((p >> 11) & 0x1FU) << 3);
-            const uint8_t g = static_cast<uint8_t>(((p >> 5) & 0x3FU) << 2);
-            const uint8_t b = static_cast<uint8_t>((p & 0x1FU) << 3);
-            const size_t out = px * 3U;
-            dst[out + 0U] = static_cast<int8_t>(r);
-            dst[out + 1U] = static_cast<int8_t>(g);
-            dst[out + 2U] = static_cast<int8_t>(b);
-          }
-          ET_LOG(
-              Info,
-              "Input[%zu] converted BGR565 frame (%zu) -> RGB tensor (%zu)",
-              i,
-              buffer_size,
-              tensor_nbytes);
-        } else if (
-            tensor.scalar_type() == ScalarType::Float &&
-            (buffer_size % 2U) == 0U &&
-            (((buffer_size / 2U) * 3U * sizeof(float)) == tensor_nbytes)) {
-          // Common camera/display path: BGR565 frame to float RGB tensor.
-          const uint16_t *src565 = reinterpret_cast<const uint16_t *>(buffer);
-          float *dst = tensor.mutable_data_ptr<float>();
-          const size_t px_count = buffer_size / 2U;
-
-          for (size_t px = 0; px < px_count; ++px) {
-            const uint16_t p = src565[px];
-            const uint8_t r = static_cast<uint8_t>(((p >> 11) & 0x1FU) << 3);
-            const uint8_t g = static_cast<uint8_t>(((p >> 5) & 0x3FU) << 2);
-            const uint8_t b = static_cast<uint8_t>((p & 0x1FU) << 3);
-#if ET_INPUT_FLOAT_NORMALIZE_01
-            const float rf = static_cast<float>(r) * (1.0f / 255.0f);
-            const float gf = static_cast<float>(g) * (1.0f / 255.0f);
-            const float bf = static_cast<float>(b) * (1.0f / 255.0f);
-#else
-            const float rf = static_cast<float>(r);
-            const float gf = static_cast<float>(g);
-            const float bf = static_cast<float>(b);
-#endif
-            float r_out = rf;
-            float g_out = gf;
-            float b_out = bf;
-
-#if ET_INPUT_FLOAT_IMAGENET_NORM
-#if !ET_INPUT_FLOAT_NORMALIZE_01
-            r_out *= (1.0f / 255.0f);
-            g_out *= (1.0f / 255.0f);
-            b_out *= (1.0f / 255.0f);
-#endif
-            // torchvision ImageNet normalization: (x - mean) / std
-            r_out = (r_out - 0.485f) / 0.229f;
-            g_out = (g_out - 0.456f) / 0.224f;
-            b_out = (b_out - 0.406f) / 0.225f;
-#endif
-
-#if ET_INPUT_FLOAT_IS_NCHW
-            dst[0U * px_count + px] = r_out;
-            dst[1U * px_count + px] = g_out;
-            dst[2U * px_count + px] = b_out;
-#else
-            const size_t out = px * 3U;
-            dst[out + 0U] = r_out;
-            dst[out + 1U] = g_out;
-            dst[out + 2U] = b_out;
-#endif
-          }
-          ET_LOG(
-              Info,
-              "Input[%zu] converted BGR565 frame (%zu) -> float RGB tensor (%zu) [%s, %s, %s]",
-              i,
-              buffer_size,
-              tensor_nbytes,
-#if ET_INPUT_FLOAT_NORMALIZE_01
-              "norm_01"
-#else
-              "raw_255"
-#endif
-              ,
-#if ET_INPUT_FLOAT_IS_NCHW
-              "NCHW"
-#else
-              "HWC"
-#endif
-              ,
-#if ET_INPUT_FLOAT_IMAGENET_NORM
-              "imagenet_norm"
-#else
-              "no_imagenet_norm"
-#endif
-          );
-        } else {
-          ET_LOG(
-              Error,
-              "Input[%zu] size mismatch: buffer=%zu tensor=%zu",
-              i,
-              buffer_size,
-              tensor_nbytes);
-          err = Error::InvalidArgument;
         }
       }
     }
@@ -483,7 +340,7 @@ struct RunnerContext {
 
 void runner_init(
     RunnerContext& ctx,
-    std::vector<std::pair<char*, size_t>> input_buffers,
+    Span<const AIInputBufferView> input_buffers,
     size_t pte_size) {
   // Find the offset to the embedded Program.
   const void* program_data = model_pte;
@@ -648,7 +505,9 @@ void runner_init(
 
   {
     Error status = ::prepare_input_tensors(
-        *ctx.method.value(), ctx.method_allocator.value(), input_buffers);
+        *ctx.method.value(),
+        ctx.method_allocator.value(),
+        input_buffers);
     ET_CHECK_MSG(
         status == Error::Ok, "Failed to prepare inputs 0x%" PRIx32, status);
   }
@@ -810,176 +669,12 @@ bool verify_result(RunnerContext& ctx, const void* model_pte) {
   return model_ok;
 }
 
-struct ClassificationResult {
-  size_t class_idx;
-  float class_score;
-  bool valid;
-};
-
-struct TopClass {
-  size_t class_idx;
-  float score;
-};
-
-#if defined(ET_CLASS_OUTPUT_SCALE)
-static constexpr float kClassOutputScale = ET_CLASS_OUTPUT_SCALE;
-#else
-// Default int8 -> [0..1] mapping: (q - (-128)) * (1/255)
-static constexpr float kClassOutputScale = (1.0f / 255.0f);
-#endif
-
-#if defined(ET_CLASS_OUTPUT_ZP)
-static constexpr int32_t kClassOutputZeroPoint = ET_CLASS_OUTPUT_ZP;
-#else
-static constexpr int32_t kClassOutputZeroPoint = -128;
-#endif
-
-static float tensor_value_at_dequant(
-    const Tensor& tensor,
-    size_t idx,
-    float scale,
-    int32_t zero_point) {
-  if (tensor.scalar_type() == ScalarType::Float) {
-    return tensor.const_data_ptr<float>()[idx];
-  }
-  if (tensor.scalar_type() == ScalarType::Char) {
-    const int32_t q = static_cast<int32_t>(tensor.const_data_ptr<int8_t>()[idx]);
-    return static_cast<float>(q - zero_point) * scale;
-  }
-  if (tensor.scalar_type() == ScalarType::Int) {
-    return static_cast<float>(tensor.const_data_ptr<int>()[idx]);
-  }
-  return 0.0f;
-}
-
-static bool select_largest_output_tensor(
-    const std::vector<EValue>& outputs,
-    size_t& out_index) {
-  bool found = false;
-  size_t best_numel = 0U;
-  for (size_t i = 0; i < outputs.size(); ++i) {
-    if (!outputs[i].isTensor()) {
-      continue;
-    }
-    const Tensor t = outputs[i].toTensor();
-    if (!found || t.numel() > best_numel) {
-      out_index = i;
-      best_numel = t.numel();
-      found = true;
-    }
-  }
-  return found && (best_numel > 0U);
-}
-
-static ClassificationResult postprocess_classification(
-    const std::vector<EValue>& outputs) {
-  ClassificationResult best = {
-      .class_idx = 0U,
-      .class_score = 0.0f,
-      .valid = false};
-  if (outputs.empty()) {
-    return best;
-  }
-
-  size_t cls_tensor_index = 0U;
-  if (!select_largest_output_tensor(outputs, cls_tensor_index)) {
-    ET_LOG(Info, "No tensor output found for classification postprocess");
-    return best;
-  }
-  const Tensor cls_tensor = outputs[cls_tensor_index].toTensor();
-
-  static bool s_logged_qparams = false;
-  if (!s_logged_qparams) {
-    s_logged_qparams = true;
-    if (cls_tensor.scalar_type() == ScalarType::Char) {
-      ET_LOG(
-          Info,
-          "Classification output int8 qparams: scale=%.6f zp=%d",
-          kClassOutputScale,
-          static_cast<int>(kClassOutputZeroPoint));
-    } else if (cls_tensor.scalar_type() == ScalarType::Float) {
-      ET_LOG(Info, "Classification output type: float (no dequantization)");
-    } else if (cls_tensor.scalar_type() == ScalarType::Int) {
-      ET_LOG(Info, "Classification output type: int");
-    } else {
-      ET_LOG(Info, "Classification output type: %d", (int)cls_tensor.scalar_type());
-    }
-  }
-
-  const size_t n = cls_tensor.numel();
-  float best_score = -1.0e38f;
-  size_t best_idx = 0U;
-  for (size_t i = 0; i < n; ++i) {
-    const float score = tensor_value_at_dequant(
-        cls_tensor,
-        i,
-        kClassOutputScale,
-        kClassOutputZeroPoint);
-    if (score > best_score) {
-      best_score = score;
-      best_idx = i;
-    }
-  }
-
-  best.class_idx = best_idx;
-  best.class_score = best_score;
-  best.valid = true;
-  return best;
-}
-
-static void log_topk_classes(const std::vector<EValue>& outputs, size_t k) {
-  if (outputs.empty() || k == 0U) {
-    return;
-  }
-
-  size_t cls_tensor_index = 0U;
-  if (!select_largest_output_tensor(outputs, cls_tensor_index)) {
-    return;
-  }
-  const Tensor cls_tensor = outputs[cls_tensor_index].toTensor();
-
-  std::vector<TopClass> topk;
-  topk.reserve(k);
-  for (size_t i = 0; i < cls_tensor.numel(); ++i) {
-    const float score = tensor_value_at_dequant(
-        cls_tensor,
-        i,
-        kClassOutputScale,
-        kClassOutputZeroPoint);
-    if (topk.size() < k) {
-      topk.push_back({i, score});
-      std::sort(topk.begin(), topk.end(), [](const TopClass& a, const TopClass& b) {
-        return a.score > b.score;
-      });
-      continue;
-    }
-    if (score > topk.back().score) {
-      topk.back() = {i, score};
-      std::sort(topk.begin(), topk.end(), [](const TopClass& a, const TopClass& b) {
-        return a.score > b.score;
-      });
-    }
-  }
-
-  for (size_t i = 0; i < topk.size(); ++i) {
-    const TopClass& c = topk[i];
-    ET_LOG(
-        Info,
-        "Top-%zu: idx=%zu score=%.5f label=%s",
-        i + 1U,
-        c.class_idx,
-        c.score,
-        mobilenet_v2_label_or_unknown(c.class_idx));
-  }
-}
-
-static ClassificationResult postprocess_person_detection(const std::vector<EValue>& outputs) {
-  return postprocess_classification(outputs);
-}
-
 bool run_model(RunnerContext& ctx, const void* model_pte) {
   Error status;
-  ET_LOG(Info, "Starting running inferences...");
+  ET_LOG(
+      Info,
+      "Starting running inferences (task=%s)...",
+      "yolo");
 
   StartMeasurements();
 
@@ -1008,54 +703,7 @@ bool run_model(RunnerContext& ctx, const void* model_pte) {
     std::vector<EValue> outputs(ctx.method.value()->outputs_size());
     Error out_status = ctx.method.value()->get_outputs(outputs.data(), outputs.size());
     ET_CHECK(out_status == Error::Ok);
-    const ClassificationResult det = postprocess_person_detection(outputs);
-    if (det.valid) {
-      const char* label = mobilenet_v2_label_or_unknown(det.class_idx);
-      char overlay_text[96];
-      snprintf(
-          overlay_text,
-          sizeof(overlay_text),
-          "Top1: %s (%.2f)",
-          label,
-          det.class_score);
-
-      ET_LOG(
-          Info,
-          "Top-1 class: idx=%zu score=%.5f label=%s",
-          det.class_idx,
-          det.class_score,
-          label);
-      log_topk_classes(outputs, 5U);
-
-      // Draw a simple text banner on the frame for immediate visual feedback.
-      // Coordinates and size are conservative for 224x224 default output.
-      const uint32_t banner_x = 2U;
-      const uint32_t banner_y = 2U;
-      const uint32_t banner_w = 220U;
-      const uint32_t banner_h = 20U;
-      (void)hal_display_show_box(
-          banner_x,
-          banner_y,
-          banner_w,
-          banner_h,
-          HAL_DISPLAY_COLOR_BLACK,
-          1U,
-          true);
-      (void)hal_display_set_text_color(HAL_DISPLAY_COLOR_YELLOW);
-      (void)hal_display_show_text(
-          overlay_text,
-          strnlen(overlay_text, sizeof(overlay_text)),
-          banner_x + 2U,
-          banner_y + 2U,
-          true);
-
-#if (ET_CLASS_LABEL_HOLD_MS > 0)
-      // Keep the overlay visible briefly before the next frame refresh.
-      k_msleep(ET_CLASS_LABEL_HOLD_MS);
-#endif
-    } else {
-      ET_LOG(Info, "No valid classification output");
-    }
+    ai_usecase_process_outputs(outputs);
   }
   bool model_ok = verify_result(ctx, model_pte);
   ET_LOG(Info, "Model run: %d", model_ok);
@@ -1064,11 +712,18 @@ bool run_model(RunnerContext& ctx, const void* model_pte) {
 
 static void run_ai(void) {
   executorch::runtime::runtime_init();
-  std::vector<std::pair<char*, size_t>> input_buffers;
+  ET_LOG(Info, "AI task mode: yolo");
+  AIInputBufferView input_buffer_slots[1];
+  size_t input_buffer_count = 0U;
   uint8_t *frame_buf = reinterpret_cast<uint8_t *>(platform_get_hdlcd_framebuffer_base());
   const int frame_size = platform_get_hdlcd_frame_size();
   if ((frame_buf != nullptr) && (frame_size > 0)) {
-    input_buffers.push_back(std::make_pair(reinterpret_cast<char *>(frame_buf), (size_t)frame_size));
+    // In constrained-memory mode, avoid heap-backed vectors and provide one
+    // static input view. This overrides input[0] with the live frame buffer.
+    input_buffer_slots[0] = {
+        reinterpret_cast<const char*>(frame_buf),
+        static_cast<size_t>(frame_size)};
+    input_buffer_count = 1U;
     ET_LOG(Info, "Using HDLCD frame buffer as model input: %p (%d bytes)", frame_buf, frame_size);
   } else {
     ET_LOG(Info, "HDLCD frame buffer unavailable, fallback to synthetic input");
@@ -1087,6 +742,7 @@ static void run_ai(void) {
       model_pte[6],
       model_pte[7]);
 
+  Span<const AIInputBufferView> input_buffers(input_buffer_slots, input_buffer_count);
   runner_init(ctx, input_buffers, pte_size);
   bool model_ok = run_model(ctx, model_pte);
   ET_LOG(Info, "Model run: %d", model_ok);
@@ -1097,6 +753,10 @@ static void run_ai(void) {
 
   ET_LOG(Info, "Program complete, exiting.");
 
-  sys_msg_type_t msg = SYS_MSG_AI_RESULT;
-  zbus_chan_pub(&video_chan, &msg, K_FOREVER);
+  task_video_on_ai_result();
+}
+
+int task_ai_notify_frame_ready(void) {
+  k_sem_give(&g_task_ai_run_sem);
+  return 0;
 }

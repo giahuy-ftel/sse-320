@@ -23,11 +23,22 @@ ZEPHYR_ELF="${ROOT_DIR}/sw/build/zephyr/zephyr.elf"
 PRINT_MODEL_HELP=0
 ENABLE_GUI=0
 
+cleanup_stale_telnet_ports() {
+  # Old FVP telnetterminal/xterm helpers can survive and keep 5000-5003 busy.
+  local pids
+  pids="$(lsof -tiTCP:5000-5003 -sTCP:LISTEN 2>/dev/null || true)"
+  if [[ -n "${pids}" ]]; then
+    echo "Info: cleaning stale listeners on TCP 5000-5003: ${pids}" >&2
+    kill ${pids} 2>/dev/null || true
+    sleep 0.2
+    kill -9 ${pids} 2>/dev/null || true
+  fi
+}
+
 add_headless_args() {
   RUN_ARGS+=(
     -C mps4_board.visualisation.disable-visualisation=1
     -C vis_hdlcd.disable_visualisation=1
-    # Prevent FVP from auto-launching xterm/telnet clients in headless sessions.
     -C mps4_board.telnetterminal0.start_telnet=0
     -C mps4_board.telnetterminal1.start_telnet=0
     -C mps4_board.telnetterminal2.start_telnet=0
@@ -86,6 +97,9 @@ if [[ "${ENABLE_GUI}" -eq 1 ]]; then
   # GUI mode: keep system GL libs first, then FVP python libs.
   export LD_LIBRARY_PATH="/usr/lib/x86_64-linux-gnu:/lib/x86_64-linux-gnu:${INSTALL_DIR}/python/lib:${LD_LIBRARY_PATH:-}"
   export LIBGL_DRIVERS_PATH="/usr/lib/x86_64-linux-gnu/dri"
+  # Remote/SSH sessions are more stable with software GL.
+  export LIBGL_ALWAYS_SOFTWARE=1
+  export MESA_LOADER_DRIVER_OVERRIDE=llvmpipe
 else
   export LD_LIBRARY_PATH="${INSTALL_DIR}/python/lib:${LD_LIBRARY_PATH:-}"
 fi
@@ -124,6 +138,8 @@ else
 fi
 
 if [[ -f "${ZEPHYR_ELF}" ]]; then
+  cleanup_stale_telnet_ports
+  echo "Using Zephyr ELF: ${ZEPHYR_ELF}"
   RUN_ARGS+=( -a "${ZEPHYR_ELF}" )
 else
   echo "Error: Zephyr ELF not found at ${ZEPHYR_ELF}" >&2

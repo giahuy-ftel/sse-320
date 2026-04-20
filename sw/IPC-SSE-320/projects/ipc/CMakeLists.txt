@@ -9,6 +9,12 @@ set(CMAKE_SKIP_INSTALL_RULES
     CACHE BOOL "" FORCE
 )
 
+# Default board for this app when `west build` is invoked without `-b`.
+# CLI/environment board settings still take precedence.
+if(NOT BOARD)
+  set(BOARD mps4/corstone320/fvp CACHE STRING "Default board for IPC app")
+endif()
+
 set(DTC_OVERLAY_FILE
     ${CMAKE_CURRENT_SOURCE_DIR}/boards/overlays/mps4_corstone320_sram_16mb.overlay)
 
@@ -18,7 +24,21 @@ project(ipc)
 
 zephyr_linker_sources_ifdef(CONFIG_SOC_SERIES_MPS4 SECTIONS linker.ld)
 
-add_subdirectory(sources)
+# User-facing display/NPU configuration knobs.
+# Module/platform CMake files consume these cache variables.
+# Keep these here so `west build ... -- -D...` stays discoverable from app root.
+set(HDLCD_RES_WIDTH 640 CACHE STRING "HDLCD output width in pixels")
+set(HDLCD_RES_HEIGHT 640 CACHE STRING "HDLCD output height in pixels")
+set(HDLCD_PIXEL_FORMAT "BGR565" CACHE STRING "HDLCD/VSI pixel format: GRAYSCALE8, BGR565, RGB888, or ARGB8888")
+set_property(CACHE HDLCD_PIXEL_FORMAT PROPERTY STRINGS GRAYSCALE8 BGR565 RGB888 ARGB8888)
+set(HDLCD_TIMING_H_FRONT_PORCH "16" CACHE STRING "HDLCD horizontal front porch")
+set(HDLCD_TIMING_H_SYNC "64" CACHE STRING "HDLCD horizontal sync width")
+set(HDLCD_TIMING_H_BACK_PORCH "80" CACHE STRING "HDLCD horizontal back porch")
+set(HDLCD_TIMING_V_FRONT_PORCH "3" CACHE STRING "HDLCD vertical front porch")
+set(HDLCD_TIMING_V_SYNC "4" CACHE STRING "HDLCD vertical sync width")
+set(HDLCD_TIMING_V_BACK_PORCH "13" CACHE STRING "HDLCD vertical back porch")
+set(ETHOS_U_NPU_CACHE_SIZE 1600000 CACHE STRING "Ethos-U dedicated fast-memory buffer size in bytes")
+set(NPU_CLK_HZ 400000000ULL CACHE STRING "NPU clock frequency in Hz")
 
 
 option(ET_LOG_DUMP_OUTPUT_ENABLE "Enable output dump logs" OFF)
@@ -27,11 +47,10 @@ if(ET_LOG_DUMP_OUTPUT_ENABLE)
   add_compile_definitions(ET_LOG_DUMP_OUTPUT)
 endif()
 
-
 # ExecuTorch: optional model embedding flow aligned with:
 # modules/lib/executorch/zephyr/samples/hello-executorch/CMakeLists.txt
 set(ET_PTE_FILE_PATH
-    "./sources/models/mobilenet/mv2_arm_delegate_ethos-u85-2048.pte"
+    "./sources/models/yolo26/yolo26_ethosu_u85_2048.pte"
     CACHE FILEPATH "Path to ExecuTorch .pte/.bpte model to embed as model_pte.h"
 )
 set(ET_PTE_SECTION
@@ -39,59 +58,41 @@ set(ET_PTE_SECTION
     CACHE STRING "Section attribute used for generated model data"
 )
 
-if(ET_PTE_FILE_PATH)
-  if(NOT IS_ABSOLUTE "${ET_PTE_FILE_PATH}")
-    get_filename_component(
-      ET_PTE_FILE_PATH "${ET_PTE_FILE_PATH}" ABSOLUTE BASE_DIR
-      "${CMAKE_CURRENT_SOURCE_DIR}"
-    )
-  endif()
+# YOLO postprocess tuning defaults (can still be overridden via `west build -- -D...`).
+set(ET_YOLO_SCORE_THRESHOLD
+    "0.20"
+    CACHE STRING "YOLO confidence threshold used in postprocess"
+)
+set(ET_YOLO_NMS_IOU_THRESHOLD
+    "0.30"
+    CACHE STRING "YOLO NMS IoU threshold used in postprocess"
+)
+set(ET_INPUT_FLOAT_NORMALIZE_01
+    "1"
+    CACHE STRING "Float input preprocessing: scale RGB from [0..255] to [0..1]"
+)
+set(ET_INPUT_FLOAT_IMAGENET_NORM
+    "0"
+    CACHE STRING "Float input preprocessing: apply ImageNet mean/std normalization"
+)
+set(ET_YOLO_RAW_HEAD_BOX_FORMAT
+    "1"
+    CACHE STRING "YOLO raw head box format: 0=xywh, 1=ltrb"
+)
+set(ET_YOLO_DEBUG_VERBOSE
+    "0"
+    CACHE STRING "YOLO postprocess verbose tensor logging (0=off, 1=on)"
+)
+add_compile_definitions(
+  ET_YOLO_SCORE_THRESHOLD=${ET_YOLO_SCORE_THRESHOLD}
+  ET_YOLO_NMS_IOU_THRESHOLD=${ET_YOLO_NMS_IOU_THRESHOLD}
+  ET_INPUT_FLOAT_NORMALIZE_01=${ET_INPUT_FLOAT_NORMALIZE_01}
+  ET_INPUT_FLOAT_IMAGENET_NORM=${ET_INPUT_FLOAT_IMAGENET_NORM}
+  ET_YOLO_RAW_HEAD_BOX_FORMAT=${ET_YOLO_RAW_HEAD_BOX_FORMAT}
+  ET_YOLO_DEBUG_VERBOSE=${ET_YOLO_DEBUG_VERBOSE}
+)
 
-  if(NOT EXISTS "${ET_PTE_FILE_PATH}")
-    message(
-      FATAL_ERROR
-        "Could not find ExecuTorch model at ET_PTE_FILE_PATH: ${ET_PTE_FILE_PATH}"
-    )
-  endif()
+include(${CMAKE_CURRENT_SOURCE_DIR}/sources/cmake/executorch_model.cmake)
+ipc_configure_executorch_model()
 
-  if(NOT DEFINED EXECUTORCH_DIR)
-    if(DEFINED ZEPHYR_EXECUTORCH_MODULE_DIR)
-      set(EXECUTORCH_DIR ${ZEPHYR_EXECUTORCH_MODULE_DIR})
-      message(STATUS "Using Zephyr module discovery: EXECUTORCH_DIR=${EXECUTORCH_DIR}")
-    else()
-      message(
-        FATAL_ERROR
-          "ExecuTorch module not found. Set EXECUTORCH_DIR or ensure Zephyr module discovery defines ZEPHYR_EXECUTORCH_MODULE_DIR."
-      )
-    endif()
-  endif()
-
-  find_package(
-    Python3
-    COMPONENTS Interpreter
-    REQUIRED
-  )
-
-  set(_model_pte_header ${CMAKE_CURRENT_BINARY_DIR}/model_pte.h)
-  set(_et_pte_to_header_script
-      ${EXECUTORCH_DIR}/examples/arm/executor_runner/pte_to_header.py
-  )
-  add_custom_command(
-    OUTPUT ${_model_pte_header}
-    COMMAND
-      ${Python3_EXECUTABLE}
-      ${_et_pte_to_header_script} --pte
-      ${ET_PTE_FILE_PATH} --outdir ${CMAKE_CURRENT_BINARY_DIR} --section
-      ${ET_PTE_SECTION}
-    DEPENDS ${ET_PTE_FILE_PATH}
-            ${_et_pte_to_header_script}
-    COMMENT "Converting ${ET_PTE_FILE_PATH} to model_pte.h"
-  )
-  add_custom_target(gen_model_header DEPENDS ${_model_pte_header})
-  add_dependencies(app gen_model_header)
-  target_include_directories(app PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
-
-  message(STATUS "ExecuTorch model embedding enabled with: ${ET_PTE_FILE_PATH}")
-else()
-  message(STATUS "ET_PTE_FILE_PATH not set; skipping ExecuTorch model_pte.h generation")
-endif()
+add_subdirectory(sources)

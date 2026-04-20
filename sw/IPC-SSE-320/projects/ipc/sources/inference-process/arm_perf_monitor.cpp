@@ -39,6 +39,7 @@ uint64_t ethosu_ArmWhenNPURunCycleCountStart = 0;
 uint64_t ethosu_ArmWhenNPURunCycleCount = 0;
 uint64_t ethosu_pmuCycleCount = 0;
 std::array<uint64_t, ethosu_pmuCountersUsed> ethosu_pmuEventCounts = {0};
+bool cpu_pmu_enabled = false;
 
 // ethosu_pmuCountersUsed should match numbers of counters setup in
 // ethosu_inference_begin() and not be more then the HW supports
@@ -129,6 +130,21 @@ void EthosUBackend_execute_end() {
 }
 
 void StartMeasurements() {
+// StopMeasurements() disables CPU PMU counters; ensure each run re-enables
+// cycle counting so subsequent inferences still report CPU/cycle metrics.
+#if defined(PMU_CNTENSET_CCNTR_ENABLE_Msk) && defined(DCB_DEMCR_TRCENA_Msk)
+  DCB->DEMCR |= DCB_DEMCR_TRCENA_Msk;
+  ARM_PMU_Enable();
+  ARM_PMU_CNTR_Disable(
+      PMU_CNTENCLR_CCNTR_ENABLE_Msk | PMU_CNTENCLR_CNT0_ENABLE_Msk |
+      PMU_CNTENCLR_CNT1_ENABLE_Msk);
+  ARM_PMU_CYCCNT_Reset();
+  ARM_PMU_CNTR_Enable(PMU_CNTENSET_CCNTR_ENABLE_Msk);
+  cpu_pmu_enabled = true;
+#else
+  cpu_pmu_enabled = false;
+#endif
+
   ethosu_delegation_count = 0;
   ethosu_ArmBackendExecuteCycleCount = 0;
   ethosu_ArmWhenNPURunCycleCount = 0;
@@ -137,14 +153,21 @@ void StartMeasurements() {
   for (size_t i = 0; i < ethosu_pmuCountersUsed; i++) {
     ethosu_pmuEventCounts[i] = 0;
   }
-  ethosu_ArmCycleCountStart = ARM_PMU_Get_CCNTR();
+  if (cpu_pmu_enabled) {
+    ethosu_ArmCycleCountStart = ARM_PMU_Get_CCNTR();
+  } else {
+    ethosu_ArmCycleCountStart = k_cycle_get_32();
+  }
 }
 
 void StopMeasurements(int num_inferences) {
-  ARM_PMU_CNTR_Disable(
-      PMU_CNTENCLR_CCNTR_ENABLE_Msk | PMU_CNTENCLR_CNT0_ENABLE_Msk |
-      PMU_CNTENCLR_CNT1_ENABLE_Msk);
-  uint32_t cycle_count = ARM_PMU_Get_CCNTR() - ethosu_ArmCycleCountStart;
+  if (cpu_pmu_enabled) {
+    ARM_PMU_CNTR_Disable(
+        PMU_CNTENCLR_CCNTR_ENABLE_Msk | PMU_CNTENCLR_CNT0_ENABLE_Msk |
+        PMU_CNTENCLR_CNT1_ENABLE_Msk);
+  }
+  uint32_t cycle_count = (cpu_pmu_enabled ? ARM_PMU_Get_CCNTR() : k_cycle_get_32()) -
+                         ethosu_ArmCycleCountStart;
   const uint64_t cpu_hz = (uint64_t)sys_clock_hw_cycles_per_sec();
 #if defined(NPU_CLK_HZ)
   const uint64_t npu_hz = (uint64_t)(NPU_CLK_HZ);
