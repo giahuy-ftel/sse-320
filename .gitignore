@@ -3,6 +3,9 @@ sw/**
 !sw/vela-ethosu/**
 !sw/IPC-SSE-320/
 !sw/IPC-SSE-320/**
+# Large local video inputs (do not commit).
+sw/IPC-SSE-320/projects/ipc/sources/vsi-interface/video/python/*.mp4
+sw/IPC-SSE-320/projects/ipc/sources/vsi-interface/video/python/*.raw
 vp/**
 !vp/FVP_Corstone_SSE-320_11.27_25_Linux64.tgz
 
