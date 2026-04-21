@@ -33,7 +33,19 @@ Inside container:
 west --version
 ```
 
-If `west` is missing, you are likely on an older image. Rebuild from host:
+If `west` is missing (`bash: west: command not found`), bootstrap it in the
+workspace venv:
+
+```bash
+cd ~/workspace/sse-320/sw
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install west
+west --version
+```
+
+If that still fails, you are likely on an older image. Rebuild from host:
 
 ```bash
 ./scripts/host-docker-dev.sh rebuild
@@ -45,12 +57,13 @@ Inside container:
 
 ```bash
 cd sw
-west init -l IPC-SSE-320
-west update
-west zephyr-export
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
+python -m pip install west
+west init -l IPC-SSE-320
+west update
+west zephyr-export
 python -m pip install -r zephyr/scripts/requirements.txt
 python -m pip install torchgen && python -m pip install -e modules/lib/executorch --no-build-isolation
 ```
@@ -113,7 +126,9 @@ git submodule update --init --recursive
 - `west.yml` is pinned to Zephyr `v4.3.0`.
 - Workspace root is `sw/` (not `sw/zephyrproject`).
 - If `west` is still not found, verify the venv is active:
-  - `source sw/.venv/bin/activate`
+  - `source ~/workspace/sse-320/sw/.venv/bin/activate`
+- Use the repo-root helper script path:
+  - `./scripts/host-docker-dev.sh ...` (not `ai/scripts/...`)
 - Prefer `python -m pip ...` instead of plain `pip ...` in this workspace.
 - If ExecuTorch install fails with `pybind11::module` and missing `/usr/include/python3.12`,
   install Python dev headers in container, then retry:

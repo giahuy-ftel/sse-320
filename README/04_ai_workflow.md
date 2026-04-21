@@ -114,6 +114,7 @@ python scripts/export_yolo26_ethosu_int8.py \
   --weights /home/giahuy/workspace/sse-320/ai/models/yolo26/yolo26n_person_only.pt \
   --imgsz 640 \
   --output-mode raw_head \
+  --quantized-io \
   --ethosu-target ethos-u85-2048 \
   --mode int8_ethosu \
   --ethosu-memory-mode Shared_Sram \
